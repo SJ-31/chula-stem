@@ -5,6 +5,7 @@ process FORMAT_VEP_VCF {
     record(
         id: String,
         vcf: Path,
+        category: String
     )
     fields: List<String>
     vep_field: String
@@ -13,6 +14,7 @@ process FORMAT_VEP_VCF {
     record(
         id: id,
         tsv: file(output),
+        category: category
     )
 
     script:

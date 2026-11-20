@@ -74,16 +74,18 @@ workflow {
     }
 
     sv_tumor_to_concat = tool_outs
-        .filter { v -> v.output_type != "germline" }
-        .filter { v -> v.vep_manta_somatic || v.vep_tiddit }
+        .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }
         .map { v ->
             record(
                 id: v.id,
-                vcfs: ([v?.vep_manta_somatic, v?.vep_tiddit].findAll { el -> el }.toList()),
+                category: v.output_type == "germline"
+                    ? "sv_germline"
+                    : "sv_somatic",
+                vcfs: ([v?.vep_manta_somatic, v?.vep_tiddit, v?.vep_manta_diploid].findAll { el -> el }.toList()),
             )
         }
 
-    sv_tumor_concat = CONCAT_VCF(sv_tumor_to_concat, "sv_")
+    sv_tumor_concat = CONCAT_VCF(sv_tumor_to_concat)
 
     to_extract_format = tool_outs.map { v ->
         def res = [:]
@@ -122,9 +124,23 @@ workflow {
 
     to_vep_tsv = tool_outs
         .filter { v -> v.vep_consensus }
-        .map { v -> record(id: v.id, vcf: file(v.vep_consensus)) }
+        .map { v ->
+            record(
+                id: v.id,
+                vcf: file(v.vep_consensus),
+                category: v.output_type == "germline"
+                    ? "small_germline"
+                    : "small_somatic",
+            )
+        }
         .mix(
-            sv_tumor_concat.map { el -> record(id: el.id, vcf: el.concat) }
+            sv_tumor_concat.map { el ->
+                record(
+                    id: el.id,
+                    vcf: el.concat,
+                    category: el.category,
+                )
+            }
         )
     vep_tsvs = FORMAT_VEP_VCF(
         to_vep_tsv,

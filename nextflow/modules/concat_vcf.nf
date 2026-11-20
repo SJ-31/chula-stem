@@ -5,14 +5,15 @@ process CONCAT_VCF {
     // Concatenate groups vcf files of the same samples
     record(
         id: String,
-        vcfs: List<Path>
+        vcfs: List<Path>,
+        category: String
     )
-    prefix: String
 
     output:
     record(
         id: id,
         concat: file(output),
+        category: String
     )
 
     topic:
@@ -20,7 +21,7 @@ process CONCAT_VCF {
 
     script:
     //
-    output = "${id}-${prefix}concat.vcf.gz"
+    output = "${id}-${category}_concat.vcf.gz"
     """
     i=0
     for v in *.vcf.gz; do
