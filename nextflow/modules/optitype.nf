@@ -12,8 +12,8 @@ process OPTITYPE {
     output:
     record(
         id: id,
-        optitype_csv: file(out_csv),
-        optitype_pdf: file(out_pdf),
+        tsv: file(out_tsv),
+        pdf: file(out_pdf),
     )
 
     topic:
@@ -21,7 +21,7 @@ process OPTITYPE {
 
     script:
     prefix = "${id}-optitype"
-    out_csv = "${prefix}_result.tsv"
+    out_tsv = "${prefix}_result.tsv"
     out_pdf = "${prefix}_coverage_plot.pdf"
     data_type_flag = "dna" == data_type ? "--dna" : "--rna"
     args = task.ext.args ?: ""

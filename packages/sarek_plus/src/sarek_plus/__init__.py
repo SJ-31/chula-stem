@@ -56,7 +56,7 @@ def entry_point(report_type: str, specification: str, output: str, tmpdir: str) 
 
 @click.command()
 @click.option(
-    "-i", "--input-file", help="Input file with gene names", multiple=True, type=Path
+    "-i", "--input-files", help="Input file with gene names", multiple=True, type=Path
 )
 @click.option(
     "-c",
@@ -64,14 +64,6 @@ def entry_point(report_type: str, specification: str, output: str, tmpdir: str) 
     default="Gene",
     show_default=True,
     help="For dataframe input, the column containing gene names",
-)
-@click.option(
-    "-f",
-    "--filter-confident",
-    is_flag=True,
-    default=False,
-    show_default=True,
-    help="Whether or not to filter confident therapy entries",
 )
 @click.option(
     "-n",
@@ -94,7 +86,6 @@ def entry_point(report_type: str, specification: str, output: str, tmpdir: str) 
     "--cache",
     required=True,
     help="DB file to cache data",
-    default=None,
     type=Path,
 )
 @click.option(

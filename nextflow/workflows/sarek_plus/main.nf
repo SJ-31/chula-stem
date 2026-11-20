@@ -19,6 +19,7 @@ params {
     gene_data_cache: String = ""
     sigprofiler_volume: String?
     sigprofiler_exclude: Path?
+    cosmic_signatures: String?
     open_targets: String?
     panel_of_normals: Path?
     baits: Path?
@@ -118,9 +119,7 @@ workflow {
 
     // TODO: the report also needs to retrieve all of the purity
     // files. Should do that while creating the manifest
-    // TODO: [2026-11-17 Tue] put this into the report
     merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38")
-
 
     to_vep_tsv = tool_outs
         .filter { v -> v.vep_consensus }
@@ -161,6 +160,29 @@ workflow {
     else {
         report_cache = channel.value(params.gene_data_cache)
     }
+
+
+    to_report = format_fields
+        .join(
+            vep_tsvs.filter { v -> v.category == "small_germline" }.map { v -> record(id: v.id, vep_small_germline: v.tsv) },
+            by: "id"
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "small_somatic" }.map { v -> record(id: v.id, vep_small_somatic: v.tsv) },
+            by: "id"
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "sv_germline" }.map { v -> record(id: v.id, vep_sv_germline: v.tsv) },
+            by: "id"
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "sv_somatic" }.map { v -> record(id: v.id, vep_sv_somatic: v.tsv) },
+            by: "id"
+        )
+        .join(
+            merged_cnvs.map { v -> record(id: v.id, classify_cnv: v.classified) },
+            by: "id"
+        )
 
     // * Custom tools
     if ("purecn" in tools) {
@@ -238,6 +260,10 @@ workflow {
             }
             .mix(merged)
         optitype = OPTITYPE(fastq.filter { v -> v.status == 0 }, "dna")
+        to_report = to_report.join(
+            optitype.map { v -> record(id: v.id, optitype: v.tsv) },
+            by: "id"
+        )
     }
     else {
         optitype = channel.empty()
@@ -245,7 +271,7 @@ workflow {
     if ("sigprofiler" in tools) {
         // ** Sigprofiler
         checkValidFile(params.sigprofiler_volume, "Sigprofiler volume required by sigprofiler")
-        mutational_signatures = SIGPROFILERASSIGNMENT(
+        sigprofiler = SIGPROFILERASSIGNMENT(
             tool_outs.filter { v -> v.output_type != "germline" }.map { v ->
                 record(
                     id: v.id,
@@ -256,12 +282,20 @@ workflow {
             params.sigprofiler_exclude,
             params.sigprofiler_volume,
         )
+        to_report = to_report.join(
+            sigprofiler.map { v -> record(id: v.id, sigprofiler: v.activities) },
+            by: "id"
+        )
+        // cosmic_signatures = 
     }
     else {
-        mutational_signatures = channel.empty()
+        sigprofiler = channel.empty()
     }
 
     publish:
+
+    // * Final report
+    // TODO: build up the report channel before the tools
 
     // * Publish
 
@@ -274,7 +308,7 @@ workflow {
     format_fields = format_fields
     vep_tsvs = vep_tsvs
     sarek_out = sarek_out
-    mutational_signatures = mutational_signatures
+    mutational_signatures = sigprofiler
     merged_cnvs = merged_cnvs
 }
 
