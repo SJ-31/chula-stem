@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+try:
+    from icecream import ic
+
+    ic.configureOutput("dbg: ", includeContext=True)
+except ImportError:  # Graceful fallback if IceCream isn't installed.
+    ic = lambda *a: None if not a else (a[0] if len(a) == 1 else a)  # noqa
 import copy
 import importlib.resources as res
 import os
 from abc import ABC
 from pathlib import Path
 from subprocess import run
-from tempfile import TemporaryDirectory
 from time import sleep
 from typing import override
 
@@ -16,6 +21,7 @@ import pandera.polars as pa
 import polars as pl
 from gql import Client, gql
 from gql.transport.aiohttp import AIOHTTPTransport
+from gql.transport.exceptions import TransportConnectionFailed
 
 """
 Utilities for looking up validated therapies for specific gene mutations
@@ -76,7 +82,7 @@ def get_therapy_df(
             break
     all_found = pl.DataFrame(schema=TherapyDB.schema_shared())
     if temp:
-        all_found: pl.DataFrame = pl.concat(temp, how="vertical_relaxed")
+        all_found: pl.DataFrame = pl.concat(temp, how="diagonal_relaxed")
         not_in_db: set = genes_copy - set(all_found["gene"])
     else:
         not_in_db = genes_copy
@@ -178,7 +184,7 @@ class TherapyDB(ABC):
                 except TimeoutError:
                     print(f"WARNING: received timeout error for gene {g}, skipping...")
             if results:
-                df = pl.concat(results, how="vertical_relaxed")
+                df = pl.concat(results, how="diagonal_relaxed")
             else:
                 df = pl.DataFrame(schema=self.schema_shared())
         else:
@@ -187,7 +193,7 @@ class TherapyDB(ABC):
             df = df.select(self.schema.keys())
             self.db.execute(f"INSERT INTO {self.name} SELECT * FROM df")
         if not previous.is_empty():
-            df = pl.concat([previous, df], how="vertical_relaxed")
+            df = pl.concat([previous, df], how="diagonal_relaxed")
         df = df.select(self.schema_shared_pa.columns.keys())
         return df
 
@@ -426,9 +432,13 @@ class Civic(TherapyDB):
         query_input: dict = {"entrez_symbol": gene, "next_page": ""}
         dfs: list[pl.DataFrame] = []
         while has_next:
-            response: dict = self.client.execute(
-                self.gene_query, variable_values=query_input
-            )
+            try:
+                response: dict = self.client.execute(
+                    self.gene_query, variable_values=query_input
+                )
+            except TransportConnectionFailed:
+                print("WARNING: transport connection failed")
+                break
             if response["gene"] and response["gene"].get("variants"):
                 variants: dict = response["gene"]["variants"]
                 data: list = variants["nodes"]
