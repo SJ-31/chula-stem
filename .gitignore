@@ -211,3 +211,4 @@ docs
 /analyses/pdac_subtyping/phcase_pca_greatest_vars.csv
 /analyses/data_all
 /analyses/data/
+/nextflow/workflows/sarek_plus/bin

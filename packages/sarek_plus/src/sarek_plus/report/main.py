@@ -186,7 +186,7 @@ def read_purity(paths: InPaths) -> list:
         [row["purity"], row["ploidy"], row["caller"]]
         for row in data.iter_rows(named=True)
     ]
-    return [["Purity", "Ploidy", "Caller"]] + rows
+    return rows
 
 
 @define
@@ -550,20 +550,48 @@ class VariantCallingReport(ResultsReport):
 
         stats_table = Table(stats)
         tables.append(stats_table)
+        stats_table.hAlign = "LEFT"
 
         if self.paths.optitype:
             optitype_stats, hla = fr.optitype_fmt(self.paths.optitype)
-            hla_table = Table(hla)
+            hla_table = Table(
+                add_pstyles(
+                    [("Serotype", "Allele")],
+                    style=ParagraphStyle("hla", fontSize=10, fontName=BOLD_FONT),
+                    nested=True,
+                )
+                + hla,
+                colWidths=[AVAILABLE_WIDTH / 5, AVAILABLE_WIDTH / 8],
+            )
+            hla_table.hAlign = "LEFT"
             hla_style = ParagraphStyle("hla", fontSize=12, textColor="#549e9e")
-            tables.extend([Paragraph("HLA Calls", hla_style), hla_table])
-        if purity_data := read_purity(self.paths):
-            purity_table = Table(purity_data)
             tables.extend(
                 [
+                    Spacer(width=0, height=1 * cm),
+                    Paragraph("HLA Calls", hla_style),
+                    Spacer(width=0, height=5),
+                    hla_table,
+                ]
+            )
+        if purity_data := read_purity(self.paths):
+            purity_table = Table(
+                add_pstyles(
+                    [("Purity", "Ploidy", "Caller")],
+                    ParagraphStyle("purity", fontSize=10, fontName=BOLD_FONT),
+                    nested=True,
+                )
+                + purity_data,
+                colWidths=[AVAILABLE_WIDTH / 10] * 3,
+            )
+            purity_table.hAlign = "LEFT"
+            tables.extend(
+                [
+                    Spacer(width=0, height=1 * cm),
                     Paragraph(
                         "Tumor Composition",
                         ParagraphStyle("purity", fontSize=12, textColor="#549e9e"),
                     ),
+                    Spacer(width=0, height=5),
                     purity_table,
                 ]
             )
@@ -587,12 +615,8 @@ class VariantCallingReport(ResultsReport):
                 d,
             )
             c.saveState()
-            c.setLineWidth(0.9)
-            c.setStrokeColor("#86cfd5")
-            y1 = cm * 21
-            c.line(cm * 2, y1, cm * 2 + AVAILABLE_WIDTH, y1)
 
-        doc.build([tables], onFirstPage=decorator)
+        doc.build(tables, onFirstPage=decorator)
 
     def build_toc(self, toc: list) -> None:
         """Build a toc page
@@ -761,8 +785,9 @@ class VariantCallingReport(ResultsReport):
         toc: list = []
         doc: Document = pymupdf.open()
 
-        offset = 2  # Account for front page and TOC page
+        offset = 3  # Account for front page, stats and TOC page
         doc.insert_file("front_page.pdf")
+        doc.insert_file("ext.pdf")
         if self.show_therapies:
             toc.append([1, "Relevant therapies", len(doc) + offset])
             doc.insert_file("therapies.pdf")
