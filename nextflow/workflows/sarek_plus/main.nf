@@ -7,6 +7,7 @@ include { SIGPROFILERASSIGNMENT } from "./modules/sigprofilerassignment.nf"
 include { EXTRACT_FORMAT_FIELDS } from "./modules/extract_format_fields.nf"
 include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
+include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
 
 nextflow.enable.types = true
@@ -17,6 +18,10 @@ params {
     somatic_annotations_from: String = "consensus,mutect2"
     germline_annotations_from: String = "consensus,haplotypecaller"
     genome: String?
+    patient_metadata: Path
+    // CSV file with seven fields: patient, name, gender, date_of_birth,
+    // physician, diagnosis, hospital
+    // `patient` must match the patient name in the original sarek manifest
     tools: String = "purecn,optitype,sigprofiler"
     gene_data_cache: String = ""
     sigprofiler_volume: String?
@@ -30,6 +35,12 @@ params {
     purecn_mapping_bias: Path?
     purecn_normaldb: Path?
     snp_blacklist: Path?
+    // Report parameters
+    show_therapies: Boolean = true
+    report_title: String = "TITLE PLACEHOLDER"
+    report_disclaimer: String = "DISCLAIMER PLACEHOLDER"
+    report_front_page_note: String = "FRONT PAGE NOTE PLACEHOLDER"
+    report_details_page: String = "DETAILS PLACEHOLDER"
 }
 // TODO: use 'topics' to extract versions as well as logs
 // https://docs.seqera.io/nextflow/tutorials/topic-channels/
@@ -70,6 +81,8 @@ workflow {
     tool_outs = sarek_out.flatMap { v ->
         v.tool_outs.splitCsv(header: true)
     }
+
+    id_ch = tool_outs.map { v -> v.id }.unique().map { v -> record(id: v) }
 
     sv_tumor_to_concat = tool_outs
         .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }
@@ -164,27 +177,7 @@ workflow {
     }
 
 
-    to_report = format_fields
-        .join(
-            vep_tsvs.filter { v -> v.category == "small_germline" }.map { v -> record(id: v.id, vep_small_germline: v.tsv) },
-            by: "id"
-        )
-        .join(
-            vep_tsvs.filter { v -> v.category == "small_somatic" }.map { v -> record(id: v.id, vep_small_somatic: v.tsv) },
-            by: "id"
-        )
-        .join(
-            vep_tsvs.filter { v -> v.category == "sv_germline" }.map { v -> record(id: v.id, vep_sv_germline: v.tsv) },
-            by: "id"
-        )
-        .join(
-            vep_tsvs.filter { v -> v.category == "sv_somatic" }.map { v -> record(id: v.id, vep_sv_somatic: v.tsv) },
-            by: "id"
-        )
-        .join(
-            merged_cnvs.map { v -> record(id: v.id, classify_cnv: v.classified) },
-            by: "id"
-        )
+
 
     // * Custom tools
     if ("purecn" in tools) {
@@ -262,13 +255,11 @@ workflow {
             }
             .mix(merged)
         optitype = OPTITYPE(fastq.filter { v -> v.status == 0 }, "dna")
-        to_report = to_report.join(
-            optitype.map { v -> record(id: v.id, optitype: v.tsv) },
-            by: "id"
-        )
+        to_report_optitype = optitype.map { v -> record(id: v.id, optitype: v.tsv) }
     }
     else {
         optitype = channel.empty()
+        to_report_optitype = channel.empty()
     }
     if ("sigprofiler" in tools) {
         // ** Sigprofiler
@@ -285,16 +276,59 @@ workflow {
             params.sigprofiler_exclude,
             params.sigprofiler_volume,
         )
-        to_report = to_report.join(
-            sigprofiler.map { v -> record(id: v.id, sigprofiler: v.activities) },
-            by: "id"
-        )
-        cosmic_signatures = file(params.cosmic_signatures)
+        to_report_sigprofiler = sigprofiler.map { v -> record(id: v.id, sigprofiler: v.activities) }
+        cosmic_signatures = params.cosmic_signatures
     }
     else {
+        to_report_sigprofiler = channel.empty()
         sigprofiler = channel.empty()
         cosmic_signatures = null
     }
+
+    patient_metadata = channel.of(params.patient_metadata)
+        .flatMap { v -> v.splitCsv(header: true) }
+        .filter { v -> v.patient }
+        .map { v -> record(id: v.patient, name: v.name, gender: v.gender, date_of_birth: v.date_of_birth, physician: v.physician, diagnosis: v.diagnosis, hospital: v.hospital) }
+
+    to_report = id_ch
+        .join(
+            format_fields.filter { v -> v.category == "germline" }.map { v -> record(id: v.id, vcf_format_germline: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            format_fields.filter { v -> v.category == "somatic" }.map { v -> record(id: v.id, vcf_format_somatic: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "small_germline" }.map { v -> record(id: v.id, vep_small_germline: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "small_somatic" }.map { v -> record(id: v.id, vep_small_somatic: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "sv_germline" }.map { v -> record(id: v.id, vep_sv_germline: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            vep_tsvs.filter { v -> v.category == "sv_somatic" }.map { v -> record(id: v.id, vep_sv_somatic: v.tsv) },
+            by: "id",
+            remainder: true,
+        )
+        .join(
+            merged_cnvs.map { v -> record(id: v.id, classify_cnv: v.classified) },
+            by: "id",
+            remainder: true,
+        )
+        .join(patient_metadata, by: "id", remainder: true)
+        .join(to_report_sigprofiler, by: "id", remainder: true)
+        .join(to_report_optitype, by: "id", remainder: true)
 
     publish:
 
