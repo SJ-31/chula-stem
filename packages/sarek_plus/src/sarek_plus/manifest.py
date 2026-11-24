@@ -52,17 +52,27 @@ class PatientOutputs:
             else "_snpEff_VEP.ann.vcf.gz"
         )
 
-    def _get_file_with_suffix(self, paths: list[str], suffix: str) -> str | None:
+    def _get_file_with_suffix(
+        self, paths: list[str], suffix: str, first_match: bool = False
+    ) -> str | None:
         dir = reduce(lambda x, y: x / y, [self.outdir] + paths)
-        file = dir / self.sample / f"{self.sample}{suffix}"
-        if file.exists():
-            return str(file)
+        if not first_match:
+            file = dir / self.sample / f"{self.sample}{suffix}"
+            if file.exists():
+                return str(file)
+        for file in (dir / self.sample).iterdir():
+            if file.name.endswith(suffix):
+                return str(file)
 
-    def ascat_file(self, suffix: str) -> str | None:
-        return self._get_file_with_suffix(["variant_calling", "ascat"], suffix)
+    def ascat_file(self, suffix: str, first_match=False) -> str | None:
+        return self._get_file_with_suffix(
+            ["variant_calling", "ascat"], suffix, first_match
+        )
 
-    def controlfreec_file(self, suffix: str) -> str | None:
-        return self._get_file_with_suffix(["variant_calling", "controlfreec"], suffix)
+    def controlfreec_file(self, suffix: str, first_match=False) -> str | None:
+        return self._get_file_with_suffix(
+            ["variant_calling", "controlfreec"], suffix, first_match
+        )
 
     def cnvkit_file(self, suffix: str) -> str | None:
         cnvkit_dir = self.outdir / "variant_calling" / "cnvkit" / self.sample
@@ -274,6 +284,9 @@ def _make_sarek_manifest(
     cnv_callers: dict[str, Callable[PatientOutputs]] = {
         "cnvkit_cns": lambda x: x.cnvkit_file(".call.cns"),
         "ascat_purity_ploidy": lambda x: x.ascat_file(".purityploidy.txt"),
+        "controlfreec_purity_ploidy": lambda x: x.controlfreec_file(
+            ".mpileup.gz_info.txt", True
+        ),
         "ascat_cns": lambda x: x.ascat_file(".cnvs.txt"),
         "controlfreec_cns": lambda x: x.controlfreec_file(".p.value.txt"),
     }
