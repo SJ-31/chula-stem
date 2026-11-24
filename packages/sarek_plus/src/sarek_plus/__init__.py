@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import click
+import yaml
 
 from sarek_plus.databases import get_therapy_df
 from sarek_plus.report.main import VariantCallingReport
@@ -13,14 +14,10 @@ from sarek_plus.report.main import VariantCallingReport
 @click.command()
 @click.option("-o", "--output", required=False, help="Name of output pdf")
 @click.option(
-    "-t",
-    "--report_type",
+    "-c",
+    "--config-file",
     required=True,
-    default=None,
-    help="Type of report to be generated",
-)
-@click.option(
-    "-s", "--specification", required=True, help="Path specification file (YAML)"
+    help="Configuration in YAML or JSON format. Keys should correspond to kwargs in `VariantCallingReport`",
 )
 @click.option(
     "-d",
@@ -29,26 +26,34 @@ from sarek_plus.report.main import VariantCallingReport
     default="./report_tmp",
     help="Path to temporary directory for report files",
 )
-def entry_point(report_type: str, specification: str, output: str, tmpdir: str) -> None:
-    with open(specification, "r") as f:
-        spec: dict = json.load(f)
-    try:
-        paths: dict = spec["paths"]
-        assert isinstance(paths, dict)
-    except (KeyError, AssertionError):
-        raise ValueError("`paths` map must be specified!")
-    out = output or paths["output"]
-    kws = spec.get("misc", {})
-    report = None
-    if report_type == "variant_calling":
-        report = VariantCallingReport(
-            filename=out,
-            metadata=spec.get("meta", {}),
-            other_text=spec.get("other_text", {}),
-            tmpdir=tmpdir,
-            paths=spec["paths"],
-            **kws,
-        )
+@click.option(
+    "-y",
+    "--therapy-databases",
+    required=False,
+    help="Comma-delimited list of therapy databases to include",
+    default="open_targets,civic",
+)
+def entry_point(
+    config_file: str,
+    output: str,
+    tmpdir: str,
+    therapy_databases: str = "open_targets,civic",
+) -> None:
+    with open(config_file, "r") as f:
+        config: dict = json.load(f) if config_file.endswith("json") else yaml.load(f)
+    report = VariantCallingReport(
+        filename=output,
+        metadata=config["metadata"],
+        sample_normal=config["sample_normal"],
+        sample_somatic=config["sample_somatic"],
+        other_text=config["other_text"],
+        tmpdir=tmpdir,
+        paths=config["paths"],
+        therapy_databases=therapy_databases.split(","),
+        filter_confident_therapies=config.get("filter_confident_therapies", True),
+        download_therapy_data=config.get("download_therapy_data", False),
+        show_therapies=config.get("show_therapies", True),
+    )
     if report:
         report.build()
         report.merge()

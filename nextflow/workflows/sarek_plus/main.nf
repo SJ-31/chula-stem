@@ -35,6 +35,10 @@ params {
     purecn_mapping_bias: Path?
     purecn_normaldb: Path?
     snp_blacklist: Path?
+    cnv_reference: String?
+    // See prepare_cnv_repeat_data.bash for how to get this
+    clingen_dosage: String?
+    clingen_gene: String?
     // Report parameters
     show_therapies: Boolean = true
     report_title: String = "TITLE PLACEHOLDER"
@@ -83,6 +87,8 @@ workflow {
     }
 
     id_ch = tool_outs.map { v -> v.id }.unique().map { v -> record(id: v) }
+    tumor_samples = tool_outs.map { v -> record(id: v.id, tumor_sample: v.tumor_sample) }.unique()
+    normal_samples = tool_outs.map { v -> record(id: v.id, normal_sample: v.normal_sample) }.unique()
 
     sv_tumor_to_concat = tool_outs
         .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }
@@ -135,7 +141,8 @@ workflow {
         }
         .filter { v -> v.caller2cnv_file.size() > 1 }
 
-    merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38")
+    merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38", params.clingen_dosage, params.cnv_reference)
+    // TODO: use clingen_gene for MSIsensorpro
 
     to_vep_tsv = tool_outs
         .filter { v -> v.vcf_to_extract }
@@ -323,15 +330,20 @@ workflow {
             remainder: true,
         )
         .join(
-            merged_cnvs.map { v -> record(id: v.id, classify_cnv: v.classified) },
+            merged_cnvs.map { v -> record(id: v.id, classify_cnv: v.classified, cnv_data: v.concordant) },
             by: "id",
             remainder: true,
         )
+        .join(tumor_samples, by: "id", remainder: true)
+        .join(normal_samples, by: "id", remainder: true)
         .join(patient_metadata, by: "id", remainder: true)
         .join(to_report_sigprofiler, by: "id", remainder: true)
         .join(to_report_optitype, by: "id", remainder: true)
 
     publish:
+
+
+    // report = REPORT(to_report, params.gene_data_cache, cosmic_signatures,params.show_therapies, params.report_title, params.report_disclaimer, params.report_front_page_note, params.report_details_page)
 
     // * Final report
     // TODO: build up the report channel before the tools
