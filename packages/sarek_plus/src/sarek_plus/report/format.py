@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from copy import deepcopy
+from functools import reduce
 from pathlib import Path
 from typing import ClassVar, Literal
 
@@ -393,9 +394,73 @@ def msisensor_pro_fmt(msisensor_path: Path) -> tuple:
     return df, relevant, nonrelevant
 
 
+def merge_annotations(
+    df: pl.DataFrame,
+    annots: pl.DataFrame,
+    overlap_cutoff: float = 0.8,
+    start_col: str = "start",
+    end_col: str = "end",
+    chr_col: str = "chr",
+) -> pl.DataFrame:
+    """
+    Join overlapping interval annotations that pass a percentage threshold
+
+    Parameters
+    ----------
+    df : pl.DataFrame
+        DataFrame containing the interval observations
+    annots : pl.DataFrame
+        DataFrame containing the interval annotations to join into `df`
+    """
+    tmp = []
+    for chr in df[chr_col].unique():
+        anno_filtered = annots.filter(pl.col(chr_col) == chr).with_row_index()
+        cur_df = df.filter(pl.col(chr_col) == chr).with_row_index()
+        tmp_percent = {"anno_id": [], "ref_id": [], "percent_overlap": []}
+
+        def store_percent(a, b) -> dict:
+            denom = max(a["end"], b["end"]) - min(a["start"], b["start"])
+            numer = min(a["end"], b["end"]) - max(a["start"], b["start"])
+            p_overlap = numer / denom
+            tmp_percent["percent_overlap"].append(p_overlap)
+            tmp_percent["ref_id"].append(a["id"])
+            tmp_percent["anno_id"].append(b["id"])
+            return {"id": a["id"], "start": a["start"], "end": a["end"]}
+
+        anno_tree: IntervalTree = IntervalTree.from_tuples(
+            [
+                (
+                    row[start_col],
+                    row[end_col],
+                    {"id": row["index"], "start": row[start_col], "end": row[end_col]},
+                )
+                for row in anno_filtered.iter_rows(named=True)
+            ]
+        )
+        for obs in cur_df.iter_rows(named=True):
+            obj = {"id": obs["index"], "start": obs[start_col], "end": obs[end_col]}
+            _ = reduce(
+                lambda x, y: store_percent(x, y.data),
+                anno_tree.overlap(obj["start"], obj["end"]),
+                obj,
+            )
+        percent_df = pl.DataFrame(tmp_percent)
+        result = (
+            percent_df.join(cur_df, left_on="ref_id", right_on="index")
+            .drop("ref_id")
+            .join(anno_filtered, left_on="anno_id", right_on="index", suffix="_anno")
+            .drop("anno_id")
+        )
+        tmp.append(result)
+    return pl.concat(tmp, how="diagonal_relaxed").filter(
+        pl.col("percent_overlap") >= overlap_cutoff
+    )
+
+
 def classify_cnv_fmt(
     path: Path,
     cnv_data_merge: Path,
+    cnv_reference: Path | None = None,
     cols_keep: tuple[str] | None = ("cn", "callers"),
     chr_col: str = "chr",
     start_col: str = "start",
