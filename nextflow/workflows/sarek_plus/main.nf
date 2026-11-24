@@ -74,13 +74,20 @@ workflow {
     sv_tumor_to_concat = tool_outs
         .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }
         .map { v ->
-            record(
-                id: v.id,
-                category: v.output_type == "germline"
-                    ? "sv_germline"
-                    : "sv_somatic",
-                vcfs: ([v?.vep_manta_somatic, v?.vep_tiddit, v?.vep_manta_diploid].findAll { el -> el }.toList()),
-            )
+            if (v.output_type == "germline") {
+                record(
+                    id: v.id,
+                    category: "sv_germline",
+                    vcfs: ([v?.vep_manta_somatic, v?.vep_tiddit, v?.vep_manta_diploid].findAll { el -> el }.toList()),
+                )
+            }
+            else {
+                record(
+                    id: v.id,
+                    category: "sv_somatic",
+                    vcfs: ([v?.vep_manta_somatic, v?.vep_tiddit].findAll { el -> el }.toList()),
+                )
+            }
         }
 
     sv_tumor_concat = CONCAT_VCF(sv_tumor_to_concat)
