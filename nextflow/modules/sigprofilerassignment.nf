@@ -22,7 +22,7 @@ process SIGPROFILERASSIGNMENT {
     )
 
     topic:
-    record(id: id, process: "sigprofilerassignment_collect", file: file("sigprofilerassignment.log")) >> "logs"
+    record(id: id, process: "sigprofilerassignment", file: file("sigprofilerassignment.log")) >> "logs"
 
     script:
     //

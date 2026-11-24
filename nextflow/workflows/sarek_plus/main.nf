@@ -33,13 +33,8 @@ params {
 }
 // TODO: use 'topics' to extract versions as well as logs
 // https://docs.seqera.io/nextflow/tutorials/topic-channels/
-
 // TODO: integrate Mave data with the report
 // TODO: combine everything for the report
-// TODO: make optitype,purecn, and sigprofiler optional
-// the only thing that will run is the report in that case
-// The parameters need to be conditional on what tools are requested
-// e.g. genome and mappability only requested if purecn is a tool
 
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
 
@@ -119,16 +114,14 @@ workflow {
         }
         .filter { v -> v.caller2cnv_file.size() > 1 }
 
-    // TODO: the report also needs to retrieve all of the purity
-    // files. Should do that while creating the manifest
     merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38")
 
     to_vep_tsv = tool_outs
-        .filter { v -> v.vep_consensus }
+        .filter { v -> v.vcf_to_extract }
         .map { v ->
             record(
                 id: v.id,
-                vcf: file(v.vep_consensus),
+                vcf: file(v.vcf_to_extract),
                 category: v.output_type == "germline"
                     ? "small_germline"
                     : "small_somatic",
@@ -273,11 +266,12 @@ workflow {
     if ("sigprofiler" in tools) {
         // ** Sigprofiler
         checkValidFile(params.sigprofiler_volume, "Sigprofiler volume required by sigprofiler")
+        checkValidFile(params.cosmic_signatures, "COSMIC signatures reference required if using sigprofiler")
         sigprofiler = SIGPROFILERASSIGNMENT(
             tool_outs.filter { v -> v.output_type != "germline" }.map { v ->
                 record(
                     id: v.id,
-                    vcfs: [file(v.consensus)],
+                    vcfs: [file(v.vcf_to_extract)],
                 )
             },
             true,
@@ -288,10 +282,11 @@ workflow {
             sigprofiler.map { v -> record(id: v.id, sigprofiler: v.activities) },
             by: "id"
         )
-        // cosmic_signatures = 
+        cosmic_signatures = file(params.cosmic_signatures)
     }
     else {
         sigprofiler = channel.empty()
+        cosmic_signatures = null
     }
 
     publish:
@@ -301,11 +296,6 @@ workflow {
 
     // * Publish
 
-
-    // combined_signatures = SIGPROFILERASSIGNMENT_COLLECT(
-    //     mutational_signatures.map { v -> v.activities }.collect(),
-    //     "TODO", // Put the sample pattern here once you figure out what it is
-    // )
     optitype = optitype
     format_fields = format_fields
     vep_tsvs = vep_tsvs
