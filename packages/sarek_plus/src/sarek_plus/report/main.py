@@ -225,11 +225,11 @@ class VariantTable:
     ):
         data: pl.DataFrame = self.relevant if relevant else self.nonrelevant
         title = f"Relevant {self.display_name}"
-        title_cont = f"Relevant {self.display_name} (Continued)"
+        title_cont = f"Relevant {self.display_name}, Continued"
         prefix = "rel_" if relevant else "non-rel_"
         if not relevant:
-            title = "Non-r" + title.removeprefix("Rel")
-            title_cont = "Non-r" + title.removeprefix("Rel")
+            title = "Non-rel" + title.removeprefix("Rel")
+            title_cont = "Non-rel" + title_cont.removeprefix("Rel")
         ResultsReport.build_table(
             spec,
             table_styles=self.style,
