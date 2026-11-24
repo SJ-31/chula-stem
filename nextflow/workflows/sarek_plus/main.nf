@@ -105,6 +105,7 @@ workflow {
 
     sv_tumor_concat = CONCAT_VCF(sv_tumor_to_concat)
 
+
     to_extract_format = tool_outs.map { v ->
         def res = [:]
         ["deepvariant", "freebayes", "strelka", "tiddit", "deepsomatic", "manta_somatic", "muse", "mutect2", "strelka_indels", "haplotypecaller", "deepvariant"].each { el ->
@@ -115,7 +116,7 @@ workflow {
         record(
             id: v.id,
             caller2vcfs: res,
-            suffix: "_${v.output_type}",
+            category: v.output_type == "germline" ? "germline" : "somatic",
             normal_sample: v.normal_sample,
             tumor_sample: v.tumor_sample,
         )

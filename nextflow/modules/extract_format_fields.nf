@@ -7,12 +7,13 @@ process EXTRACT_FORMAT_FIELDS {
         normal_sample: String,
         tumor_sample: String,
         caller2vcfs: Map<String, Path>,
-        suffix: String
+        category: String
     )
 
     output:
     record(
         id: id,
+        category: category,
         tsv: file(output),
     )
 
@@ -22,7 +23,6 @@ process EXTRACT_FORMAT_FIELDS {
     script:
     //
     input_str = caller2vcfs.entrySet().collect { e -> "-i ${e.key}:${e.value}" }.join(" ")
-    suffix = suffix ?: ""
     samples_field = ""
     if (normal_sample) {
         samples_field = "${samples_field} -s NORMAL -s ${id}_${normal_sample} -s ${normal_sample} -r NORMAL=${normal_sample} -r ${id}_${normal_sample}=${normal_sample}"  
@@ -30,7 +30,7 @@ process EXTRACT_FORMAT_FIELDS {
     if (tumor_sample) {
         samples_field = "${samples_field} -s TUMOR -s ${id}_${tumor_sample} -s ${tumor_sample} -r TUMOR=${tumor_sample} -r ${id}_${tumor_sample}=${tumor_sample}"
     }
-    output = "${id}-format_fields${suffix}.tsv"
+    output = "${id}-format_fields_${category}.tsv"
     """
     extract_vcf_format ${input_str} -o ${output} ${samples_field} 
 
