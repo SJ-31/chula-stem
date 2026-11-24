@@ -174,7 +174,11 @@ def group_samples(samples: list[dict], config: dict) -> list[tuple[str, str]]:
     return paired + [(n, "") for n in normals]
 
 
-def _make_sarek_manifest(config: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
+def _make_sarek_manifest(
+    config: Path,
+    somatic_annotations_from: str,
+    germline_annotations_from: str,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
     """
     Construct sarek output manifest from the yaml configuration used
     to run sarek.
@@ -307,6 +311,14 @@ def _make_sarek_manifest(config: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
                 else:
                     tool_outs[caller].append(None)
                     tool_outs[f"vep_{caller}"].append(None)
+            if obj.ot == "germline":
+                find_annotation: list[str] = germline_annotations_from.split(",")
+            else:
+                find_annotation = somatic_annotations_from.split(",")
+            non_null_anno = [
+                v for tool in find_annotation if (v := tool_outs.get(f"vep_{tool}"))
+            ]
+            tool_outs["vcf_to_extract"] = non_null_anno[0] if non_null_anno else None
 
             if not added_preprocessed:
                 tumor_recal, normal_recal = (
@@ -350,14 +362,41 @@ def _make_sarek_manifest(config: Path) -> tuple[pl.DataFrame, pl.DataFrame]:
     default=None,
 )
 @click.option(
+    "-a",
+    "--germline_annotations_from",
+    required=False,
+    help="The germline annotation equivalent of `somatic_annotations_from`",
+    default="consensus",
+)
+@click.option(
+    "-s",
+    "--somatic_annotations_from",
+    required=False,
+    help="""
+Caller whose annotated VCF should be extracted into TSV files.
+Provide a comma delimited list to name backup callers in case the preferred caller failed
+""",
+    default="consensus,mutect2",
+)
+@click.option(
     "-t",
     "--tool_outs",
     required=True,
     help="CSV file for tumor-only output",
     default=None,
 )
-def make_sarek_manifest(config, preprocessed, tool_outs) -> None:
-    t, p = _make_sarek_manifest(config=config)
+def make_sarek_manifest(
+    config,
+    preprocessed,
+    tool_outs,
+    somatic_annotations_from: str,
+    germline_annotations_from: str,
+) -> None:
+    t, p = _make_sarek_manifest(
+        config=config,
+        somatic_annotations_from=somatic_annotations_from,
+        germline_annotations_from=germline_annotations_from,
+    )
     t = pl.DataFrame({"id": []}) if t.is_empty() else t
     p = pl.DataFrame({"id": []}) if p.is_empty() else p
     t.write_csv(tool_outs)

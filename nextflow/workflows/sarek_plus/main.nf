@@ -3,7 +3,7 @@ include { MERGE_FASTQ } from "./modules/merge_fastq.nf"
 include { PURECN_COMPLETE } from "./subworkflows/purecn_complete.nf"
 include { SAREK_MANIFEST } from "./modules/sarek_manifest.nf"
 include { CONCAT_VCF } from "./modules/concat_vcf.nf"
-include { SIGPROFILERASSIGNMENT ; SIGPROFILERASSIGNMENT_COLLECT } from "./modules/sigprofilerassignment.nf"
+include { SIGPROFILERASSIGNMENT } from "./modules/sigprofilerassignment.nf"
 include { EXTRACT_FORMAT_FIELDS } from "./modules/extract_format_fields.nf"
 include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
@@ -14,6 +14,8 @@ params {
     sarek_config: Path
     defaults: Map = [purity: 1, ploidy: 2]
     update_cache: Boolean = true
+    somatic_annotations_from: String = "consensus,mutect2"
+    germline_annotations_from: String = "consensus,haplotypecaller"
     genome: String?
     tools: String = "purecn,optitype,sigprofiler"
     gene_data_cache: String = ""
@@ -52,7 +54,7 @@ workflow {
     main:
     tools = params.tools.tokenize(",")
 
-    sarek_out = SAREK_MANIFEST(params.sarek_config)
+    sarek_out = SAREK_MANIFEST(params.sarek_config, params.somatic_annotations_from, params.germline_annotations_from)
 
     preprocessed = sarek_out
         .flatMap { v ->
