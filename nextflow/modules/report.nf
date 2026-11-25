@@ -5,6 +5,7 @@ process REPORT {
     input:
     record(
         id: String,
+        // Patient metadata
         name: String?,
         gender: String?,
         date_of_birth: String?,
@@ -15,6 +16,7 @@ process REPORT {
         collection_date: String?,
         tumor_sample: String,
         normal_sample: String,
+        // Tool outputs
         vcf_format_somatic: Path?,
         vcf_format_germline: Path?,
         vep_small_somatic: Path?,

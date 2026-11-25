@@ -13,7 +13,7 @@ process CONCAT_VCF {
     record(
         id: id,
         concat: file(output),
-        category: String
+        category: category
     )
 
     topic:

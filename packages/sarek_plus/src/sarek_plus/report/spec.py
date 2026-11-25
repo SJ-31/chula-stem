@@ -115,12 +115,12 @@ class Widths:
     }
     cnv = {
         "Locus": AVAILABLE_WIDTH * 0.21,
-        "CNV Type": AVAILABLE_WIDTH * 0.05,
+        "CNV Type": AVAILABLE_WIDTH * 0.1,
         "Estimated Copy Number": AVAILABLE_WIDTH * 0.1,
         "ClinVar": AVAILABLE_WIDTH * 0.10,
-        "All Genes": AVAILABLE_WIDTH * 0.34,
-        "ClinGen": AVAILABLE_WIDTH * 0.08,
-        "Database/Study Records": AVAILABLE_WIDTH * 0.12,
+        "Genes in Region": AVAILABLE_WIDTH * 0.34,
+        "ClinGen": AVAILABLE_WIDTH * 0.12,
+        "Callers": AVAILABLE_WIDTH * 0.08,
     }
     reference_table = {"id": 30, "text": 500}
     repeat = {

@@ -1,6 +1,12 @@
 #!/usr/bin/env ipython
-
 from __future__ import annotations
+
+try:
+    from icecream import ic
+
+    ic.configureOutput("dbg: ", includeContext=True)
+except ImportError:  # Graceful fallback if IceCream isn't installed.
+    ic = lambda *a: None if not a else (a[0] if len(a) == 1 else a)  # noqa
 
 # Formatting functions for the report
 # Functions ending in the suffix "_fmt" produce formatted dataframes for the
@@ -15,7 +21,6 @@ from functools import reduce
 from pathlib import Path
 from typing import ClassVar, Literal
 
-import numpy as np
 import pandera.polars as pa
 import polars as pl
 import polars.selectors as cs
@@ -31,7 +36,7 @@ from intervaltree import Interval, IntervalTree
 from sarek_plus.callset_qc import CLINSIG_MAP, IMPACT_MAP, filter_multiallelic
 from sarek_plus.databases import TherapyDB
 from sarek_plus.mavedb import MaveDB
-from sarek_plus.report.spec import URL, Rename
+from sarek_plus.report.spec import URL, Rename, Widths
 
 TUMOR_KEYWORDS = ["cancer", "leukemia", "carcinoma", "lymphoma"]
 
@@ -555,7 +560,7 @@ def classify_cnv_fmt(
         .group_by("Locus")
         .agg((~cs.by_name("ClinGen")).unique().first(), pl.col("ClinGen"))
         .with_columns(
-            pl.col("ClinGen").list.join(", "),
+            pl.col("ClinGen").list.unique().list.join(", "),
             pl.col(Rename.cnv["All protein coding genes"])
             .str.split(",")
             .list.head(25)
@@ -579,8 +584,8 @@ def classify_cnv_fmt(
         .cast(pl.String)
         .with_columns(cs.by_dtype(pl.String).str.replace("^$", "-"))
         .fill_null("-")
-        .rename({"callers": "Callers"})
-    )
+        .rename({"callers": "Callers", "cn": "Estimated Copy Number"})
+    ).select(Widths.cnv.keys())
     relevant = with_cn.filter(
         (pl.col("ClinGen") != "-") & (pl.col("ClinGen").str.len_chars() > 1)
     )

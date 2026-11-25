@@ -174,10 +174,17 @@ def gen_report_paths(sample) -> dict[str, Path | None]:
         / sample
         / f"{sample}-sv_concat.tsv",
         "cosmic_signatures": here("resources", "cosmic_signatures_v3.6-2026-11-19.csv"),
+        "cnv_data": sarek_plus
+        / "merged_cnvs"
+        / sample
+        / f"{sample}-CNV_concordant.csv",
         "classify_cnv": sarek_plus
         / "merged_cnvs"
         / sample
         / f"{sample}-ClassifyCNV.tsv",
+        "clingen_dosage_sensitivity": sarek
+        / "reference"
+        / "Clingen-Dosage-Sensitivity-2026-11-25.csv",
         "sigprofiler": sarek_plus
         / "sigprofilerassignment"
         / sample
