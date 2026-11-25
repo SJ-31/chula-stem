@@ -122,6 +122,8 @@ class InPaths:
     classify_cnv: Path | None
     cnv_data: Path | None
     clingen_dosage_sensitivity: Path | None
+    cnv_reference: Path | None
+    msi_reference: Path | None
     # purecn_curation: Path  # "*.csv", output of `createCurationFile`
     # # contains purity and ploidy estimation
     # purecn_genes: Path  # "*_genes.csv", output of `callAlterations`
@@ -380,7 +382,8 @@ class VariantCallingReport(ResultsReport):
                 kws={
                     "cnv_data_merge": self.paths.cnv_data,
                     "cols_keep": ("cn", "callers"),
-                    "clingen_reference": self.paths.clingen_dosage_sensitivity,
+                    "clingen_dosage": self.paths.clingen_dosage_sensitivity,
+                    "cnv_reference": self.paths.cnv_reference,
                     "overlap_cutoff": self.cnv_overlap_cutoff,
                 },
             ),

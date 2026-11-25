@@ -34,6 +34,8 @@ process REPORT {
     cache_path: String
     cosmic_signatures: String?
     clingen_dosage_sensitivity: Path
+    cnv_reference: Path
+    msi_reference: Path
     show_therapies: Boolean
     title: String?
     disclaimer: String?
@@ -62,6 +64,9 @@ process REPORT {
         "vep_sv_somatic": vep_sv_somatic,
         "cosmic_signatures": cosmic_signatures,
         "sigprofiler": sigprofiler,
+        "cnv_reference": cnv_reference,
+        "clingen_dosage_sensitivity": clingen_dosage_sensitivity, 
+        "msi_reference": msi_reference,
     ]
     other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "details": details]
     config = ["paths": paths, "metadata": patient_metadata, "other_text": other_text, "download_therapy_data": false, "show_therapies": show_therapies]

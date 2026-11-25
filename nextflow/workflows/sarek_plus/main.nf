@@ -366,6 +366,8 @@ workflow {
         params.gene_data_cache,
         cosmic_signatures,
         clingen_dosage,
+        cnv_ref,
+        msi_ref,
         params.show_therapies,
         // Decorations
         params.report_title,

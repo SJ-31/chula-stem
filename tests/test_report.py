@@ -182,6 +182,8 @@ def gen_report_paths(sample) -> dict[str, Path | None]:
         / "merged_cnvs"
         / sample
         / f"{sample}-ClassifyCNV.tsv",
+        "cnv_reference": sarek / "reference" / "aggregated_cnv.tsv",
+        "msi_reference": sarek / "reference" / "aggregated_msi.tsv",
         "clingen_dosage_sensitivity": sarek
         / "reference"
         / "Clingen-Dosage-Sensitivity-2026-11-25.csv",

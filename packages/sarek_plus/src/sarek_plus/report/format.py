@@ -506,7 +506,8 @@ def read_clingen(
 def classify_cnv_fmt(
     path: Path,
     cnv_data_merge: Path,
-    clingen_reference: Path | None = None,
+    clingen_dosage: Path | None = None,
+    cnv_reference: Path | None = None,
     cols_keep: tuple[str] | None = ("cn", "callers"),
     chr_col: str = "chr",
     start_col: str = "start",
@@ -526,28 +527,50 @@ def classify_cnv_fmt(
     cnv_df = pl.read_csv(
         path, separator="\t", null_values="NA", infer_schema_length=None
     ).filter(pl.col("Start").is_not_null() & pl.col("End").is_not_null())
-    if clingen_reference:
-        ref_df = read_clingen(clingen_reference, "GRCh38", "dosage").rename(
-            {"chr": "Chromosome", "start": "Start", "end": "End"}
-        )
-        cnv_df = merge_annotations(
-            cnv_df,
-            ref_df,
-            chr_col="Chromosome",
-            start_col="Start",
-            end_col="End",
-            overlap_cutoff=overlap_cutoff,
-        )
-        cnv_df = cnv_df.with_columns(
+    rename = {"chr": "Chromosome", "start": "Start", "end": "End"}
+    common_args = {
+        "chr_col": rename["chr"],
+        "start_col": "Start",
+        "end_col": "End",
+        "overlap_cutoff": overlap_cutoff,
+    }
+    if clingen_dosage:
+        dosage_df = read_clingen(clingen_dosage, "GRCh38", "dosage").rename(rename)
+        with_cg = merge_annotations(cnv_df, dosage_df, **common_args)
+        with_cg = with_cg.with_columns(
             pl.col("ONLINE REPORT")
             .map_elements(get_clingen_link, return_dtype=pl.String)
-            .alias("ClinGen"),
+            .alias("References"),
         ).drop("ONLINE REPORT")
+    else:
+        with_cg = pl.DataFrame()
+    if cnv_reference:
+        ref_df = pl.read_csv(
+            cnv_reference, separator="\t", infer_schema_length=None
+        ).rename(rename)
+        with_ref = merge_annotations(cnv_df, ref_df, **common_args).with_columns(
+            pl.struct(s="source", acc="accession")
+            .map_elements(
+                lambda x: dbvar_link(x["acc"])
+                if x["acc"] and x["acc"] != "NA"
+                else x["s"],
+                return_dtype=pl.String,
+            )
+            .alias("References"),
+        )
+    else:
+        with_ref = pl.DataFrame()
 
-    if cnv_df.is_empty():
+    if with_cg.is_empty() and with_ref.is_empty():
         return tuple([empty_table(Rename.cnv)] * 3)
+    if not with_ref.is_empty() and not with_cg.is_empty():
+        cnv_df = pl.concat([with_ref, with_cg], how="diagonal_relaxed")
+    elif not with_ref.is_empty():
+        cnv_df = with_ref
+    else:
+        cnv_df = with_cg
 
-    wanted_cols = ["Locus", "ClinGen"] + list(Rename.cnv.values()) + list(cols_keep)
+    wanted_cols = ["Locus", "References"] + list(Rename.cnv.values()) + list(cols_keep)
 
     cnv_df = (
         add_loc(
@@ -558,9 +581,9 @@ def classify_cnv_fmt(
         )
         .rename(Rename.cnv)
         .group_by("Locus")
-        .agg((~cs.by_name("ClinGen")).unique().first(), pl.col("ClinGen"))
+        .agg((~cs.by_name("References")).unique().first(), pl.col("References"))
         .with_columns(
-            pl.col("ClinGen").list.unique().list.join(", "),
+            pl.col("References").list.unique().list.join(", "),
             pl.col(Rename.cnv["All protein coding genes"])
             .str.split(",")
             .list.head(25)
