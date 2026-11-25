@@ -133,8 +133,9 @@ process GET_MSI_REFERENCE {
 
     bcftools query -f "%CHROM\t%POS\t%INFO/GENEINFO\tClinVar\t%CLNVCSO\t%DBVARID" ${clinvar_msi} | \\
     xan -d "\t" --no-headers rename chr,start,genes,source,type,accession| \\
-    xan map 'start + 10 as end' | \\
+    xan map -d "\t" 'start + 10 as end' | \\
     xan transform genes 'replace(_, "|", ",")' | \\
+    xan select chr,start,end,genes,source,type,accession | \\
     xan fmt --tabs > ${final_file}
     
     xan filter -d "\t" -n 'col(9) eq "Curated" && col(10) eq "tandem duplication"' ${dbvar_somatic_sv} | \\
