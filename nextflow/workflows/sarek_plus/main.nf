@@ -9,7 +9,7 @@ include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
 include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
-include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY } from "./modules/resources.nf"
+include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY ; GET_CLINVAR ; GET_DBVAR_SOMATIC_SV ; GET_CNV_REFERENCE ; GET_MSI_REFERENCE ; GET_GNOMAD_CNV } from "./modules/resources.nf"
 
 nextflow.enable.types = true
 params {
@@ -36,10 +36,11 @@ params {
     purecn_mapping_bias: Path?
     purecn_normaldb: Path?
     snp_blacklist: Path?
-    cnv_reference: String?
-    // See prepare_cnv_repeat_data.bash for how to get this
     clingen_dosage: String?
     clingen_gene: String?
+    clinvar: String?
+    dbvar_somatic_sv: String?
+    gnomad_cnv: String?
     // Report parameters
     show_therapies: Boolean = true
     report_title: String = "TITLE PLACEHOLDER"
@@ -307,6 +308,15 @@ workflow {
         .filter { v -> v?.ascat_purity_ploidy || v?.controlfreec_purity_ploidy || v?.purecn_purity_ploidy }
         .map { v -> record(id: v.id, controlfreec_purity_ploidy: v?.controlfreec_purity_ploidy, ascat_purity_ploidy: v?.ascat_purity_ploidy, purecn_purity_ploidy: v?.purecn_purity_ploidy) }
 
+    // * CNV & MSI Reference data
+    clinvar = params.clinvar ? channel.value(file(params.clinvar)) : GET_CLINVAR()
+    dbvar_somatic_sv = params.dbvar_somatic_sv ? channel.value(file(params.dbvar_somatic_sv)) : GET_DBVAR_SOMATIC_SV()
+    gnomad_cnv = params.gnomad_cnv ? channel.value(file(params.gnomad_cnv)) : GET_GNOMAD_CNV()
+    
+    msi_ref = GET_MSI_REFERENCE(clinvar, dbvar_somatic_sv)
+    cnv_ref = GET_CNV_REFERENCE(gnomad_cnv, dbvar_somatic_sv)
+    
+    
     // * Final report
     to_report = id_ch
         .join(
@@ -387,7 +397,7 @@ output {
     }
     merged_cnvs {
         path { v ->
-            v.classified >> "merged_cnvs/${v.id}/${v.classified.name}"
+            v.classified >> "merged_cnvs/${v.id}/${v.classified?.name}"
             v.concordant >> "merged_cnvs/${v.id}/${v.concordant.name}"
             v.discordant >> "merged_cnvs/${v.id}/${v.discordant.name}"
         }
@@ -400,8 +410,8 @@ output {
     }
     optitype {
         path { v ->
-            v.optitype_csv >> "optitype/${v.id}/${v.optitype_csv.name}"
-            v.optitype_pdf >> "optitype/${v.id}/${v.optitype_pdf.name}"
+            v.optitype_csv >> "optitype/${v.id}/${v.optitype_csv?.name}"
+            v.optitype_pdf >> "optitype/${v.id}/${v.optitype_pdf?.name}"
         }
     }
     vep_tsvs {
