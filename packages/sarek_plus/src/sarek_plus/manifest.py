@@ -60,9 +60,10 @@ class PatientOutputs:
             file = dir / self.sample / f"{self.sample}{suffix}"
             if file.exists():
                 return str(file)
-        for file in (dir / self.sample).iterdir():
-            if file.name.endswith(suffix):
-                return str(file)
+        if (dir / self.sample).exists():
+            for file in (dir / self.sample).iterdir():
+                if file.name.endswith(suffix):
+                    return str(file)
 
     def ascat_file(self, suffix: str, first_match=False) -> str | None:
         return self._get_file_with_suffix(
