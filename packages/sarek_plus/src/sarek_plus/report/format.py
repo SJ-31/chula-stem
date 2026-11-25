@@ -419,9 +419,14 @@ def merge_annotations(
         tmp_percent = {"anno_id": [], "ref_id": [], "percent_overlap": []}
 
         def store_percent(a, b) -> dict:
-            denom = max(a["end"], b["end"]) - min(a["start"], b["start"])
-            numer = min(a["end"], b["end"]) - max(a["start"], b["start"])
-            p_overlap = numer / denom
+            if (a["end"] >= b["start"] >= a["start"]) and (
+                a["start"] <= b["end"] <= a["end"]
+            ):
+                p_overlap = 1.00
+            else:
+                denom = max(a["end"], b["end"]) - min(a["start"], b["start"])
+                numer = min(a["end"], b["end"]) - max(a["start"], b["start"])
+                p_overlap = numer / denom
             tmp_percent["percent_overlap"].append(p_overlap)
             tmp_percent["ref_id"].append(a["id"])
             tmp_percent["anno_id"].append(b["id"])
@@ -445,6 +450,8 @@ def merge_annotations(
                 obj,
             )
         percent_df = pl.DataFrame(tmp_percent)
+        if percent_df.is_empty():
+            continue
         result = (
             percent_df.join(cur_df, left_on="ref_id", right_on="index")
             .drop("ref_id")
