@@ -464,10 +464,45 @@ def merge_annotations(
     )
 
 
+def read_clingen(
+    file: Path,
+    genome_loc: Literal["GRCh38", "GRCh37"] = "GRCh38",
+    filetype: Literal["dosage", "gene-disease"] = "dosage",
+) -> pl.DataFrame:
+    df = pl.read_csv(file, comment_prefix="+", skip_lines=4)
+    if all(map(lambda x: x.startswith("+"), df.row(0))):
+        df = df.slice(1)
+    if filetype == "gene-disease":
+        return df
+    df = (
+        df.with_columns(
+            pl.col(genome_loc).str.split(":").alias("chr_start_end"),
+        )
+        .with_columns(
+            pl.col("chr_start_end").list.first().alias("chr"),
+            pl.col("chr_start_end").list.last().str.split("-").alias("start_end"),
+        )
+        .drop("chr_start_end")
+        .with_columns(
+            pl.col("start_end").list.first().alias("start"),
+            pl.col("start_end").list.last().alias("end"),
+        )
+        .with_columns(cs.by_dtype(pl.String).str.strip_chars())
+        .filter(pl.col("GENE/REGION").str.len_chars() > 0)
+        .filter(
+            (pl.col("start").str.len_chars()) > 0 & (pl.col("end").str.len_chars() > 0)
+        )
+        .cast({"start": pl.Int64, "end": pl.Int64})
+        .drop("start_end")
+    )
+    return df
+
+
 def classify_cnv_fmt(
     path: Path,
     cnv_data_merge: Path,
     cnv_reference: Path | None = None,
+    clingen_reference: Path | None = None,
     cols_keep: tuple[str] | None = ("cn", "callers"),
     chr_col: str = "chr",
     start_col: str = "start",
