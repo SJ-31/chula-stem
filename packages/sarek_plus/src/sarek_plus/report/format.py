@@ -572,6 +572,8 @@ def classify_cnv_fmt(
 
     wanted_cols = ["Locus", "References"] + list(Rename.cnv.values()) + list(cols_keep)
 
+    rcol: pl.Expr = pl.col("References")
+
     cnv_df = (
         add_loc(
             cnv_df,
@@ -581,9 +583,15 @@ def classify_cnv_fmt(
         )
         .rename(Rename.cnv)
         .group_by("Locus")
-        .agg((~cs.by_name("References")).unique().first(), pl.col("References"))
+        .agg((~cs.by_name("References")).unique().first(), rcol)
+        .with_columns(rcol.list.unique())
         .with_columns(
-            pl.col("References").list.unique().list.join(", "),
+            pl.when(rcol.list.len() > 1)
+            .then(rcol.list.filter(pl.element() != "NA"))
+            .otherwise(rcol)
+        )
+        .with_columns(
+            rcol.list.join(", "),
             pl.col(Rename.cnv["All protein coding genes"])
             .str.split(",")
             .list.head(25)
@@ -609,9 +617,7 @@ def classify_cnv_fmt(
         .fill_null("-")
         .rename({"callers": "Callers", "cn": "Estimated Copy Number"})
     ).select(Widths.cnv.keys())
-    relevant = with_cn.filter(
-        (pl.col("ClinGen") != "-") & (pl.col("ClinGen").str.len_chars() > 1)
-    )
+    relevant = with_cn.filter((rcol != "-") & (rcol.str.len_chars() > 1))
     nonrelevant = with_cn.filter(~pl.col("Locus").is_in(relevant["Locus"]))
     return with_cn, relevant, nonrelevant
 
