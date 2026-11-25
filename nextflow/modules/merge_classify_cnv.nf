@@ -10,8 +10,6 @@ process MERGE_CLASSIFY_CNV {
         caller2cnv_file: Map<String, Path>
         )
     genome_build: String
-    clingen: String
-    cnv_reference: String
 
     output:
     // Input format for the BED file is to have the columns below

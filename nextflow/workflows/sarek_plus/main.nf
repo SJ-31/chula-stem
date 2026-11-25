@@ -9,6 +9,7 @@ include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
 include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
+include { GET_CLINGEN_DOSAGE_SENSITIVITY; GET_CLINGEN_GENE_DISEASE_VALIDITY } from "./modules/resources.nf"
 
 nextflow.enable.types = true
 params {
@@ -141,7 +142,11 @@ workflow {
         }
         .filter { v -> v.caller2cnv_file.size() > 1 }
 
-    merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38", params.clingen_dosage, params.cnv_reference)
+    merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38")
+    
+    clingen_dosage = params.clingen_dosage ? channel.value(file(params.clingen_dosage)) : GET_CLINGEN_DOSAGE_SENSITIVITY()
+    clingen_gene = params.clingen_gene ? channel.value(file(params.clingen_gene)) : GET_CLINGEN_GENE_DISEASE_VALIDITY()
+    
     // TODO: use clingen_gene for MSIsensorpro
 
     to_vep_tsv = tool_outs
