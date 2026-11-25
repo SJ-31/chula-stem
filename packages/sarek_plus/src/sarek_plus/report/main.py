@@ -50,6 +50,7 @@ from sarek_plus.report.utils import style_cells
 
 HGVS_LINK: str = "https://hgvs-nomenclature.org/stable"
 
+
 # * Add acronyms
 ACRONYMS = [
     (
@@ -119,6 +120,8 @@ CRITERIA_TABLE: Table = Table(
 @define
 class InPaths:
     classify_cnv: Path | None
+    cnv_data: Path | None
+    clingen_dosage_sensitivity: Path | None
     # purecn_curation: Path  # "*.csv", output of `createCurationFile`
     # # contains purity and ploidy estimation
     # purecn_genes: Path  # "*_genes.csv", output of `callAlterations`
@@ -259,6 +262,7 @@ class VariantCallingReport(ResultsReport):
         filter_confident_therapies=True,
         show_therapies=True,
         download_therapy_data=False,
+        cnv_overlap_cutoff: float = 0.7,
     ) -> None:
         super().__init__(
             filename=filename,
@@ -271,6 +275,7 @@ class VariantCallingReport(ResultsReport):
         self.sample_somatic = sample_somatic
         self.sample_normal = sample_normal
         self.paths: InPaths = InPaths.new(paths)
+        self.cnv_overlap_cutoff: float = cnv_overlap_cutoff
         self.spec: dict = {
             "right_margin": 2 * cm,
             "left_margin": 2 * cm,
@@ -372,6 +377,12 @@ class VariantCallingReport(ResultsReport):
                 fmt_fn=fr.classify_cnv_fmt,
                 path=self.paths.classify_cnv,
                 style=cnv_style(),
+                kws={
+                    "cnv_data_merge": self.paths.cnv_data,
+                    "cols_keep": ("cn", "callers"),
+                    "clingen_reference": self.paths.clingen_dosage_sensitivity,
+                    "overlap_cutoff": self.cnv_overlap_cutoff,
+                },
             ),
             VariantTable(
                 "repeat",

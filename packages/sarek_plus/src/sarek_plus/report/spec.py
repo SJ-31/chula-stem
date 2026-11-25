@@ -172,8 +172,6 @@ class Rename:
         "Type": "CNV Type",
         "Classification": "ClinVar",
         "All protein coding genes": "Genes in Region",
-        "ClinGen_report": "ClinGen",
-        "source": "Source",
     }
     therapy = {
         "therapies": "Therapy",

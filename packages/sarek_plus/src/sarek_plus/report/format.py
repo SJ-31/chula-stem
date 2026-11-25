@@ -501,12 +501,12 @@ def read_clingen(
 def classify_cnv_fmt(
     path: Path,
     cnv_data_merge: Path,
-    cnv_reference: Path | None = None,
     clingen_reference: Path | None = None,
     cols_keep: tuple[str] | None = ("cn", "callers"),
     chr_col: str = "chr",
     start_col: str = "start",
     end_col: str = "end",
+    overlap_cutoff: float = 0.5,
 ) -> tuple:
     """
     Format cnv data from ClassifyCNV for the report
@@ -518,36 +518,35 @@ def classify_cnv_fmt(
     cols_keep : list[str] | None
         Columns from `cnv_data_merge` to retain
     """
-    cnv = (
-        pl.read_csv(path, separator="\t", null_values="NA", infer_schema_length=None)
-        .filter(pl.col("Start").is_not_null() & pl.col("End").is_not_null())
-        .with_columns(
-            pl.struct(s="source", acc="accession")
-            .map_elements(
-                lambda x: (
-                    dbvar_link(x["acc"]) if x["acc"] != "NA" and x["acc"] else x["s"]
-                ),
-                return_dtype=pl.String,
-            )
-            .alias("source"),
-            pl.col("ClinGen_report").map_elements(
-                get_clingen_link, return_dtype=pl.String
-            ),
+    cnv_df = pl.read_csv(
+        path, separator="\t", null_values="NA", infer_schema_length=None
+    ).filter(pl.col("Start").is_not_null() & pl.col("End").is_not_null())
+    if clingen_reference:
+        ref_df = read_clingen(clingen_reference, "GRCh38", "dosage").rename(
+            {"chr": "Chromosome", "start": "Start", "end": "End"}
         )
-    )
+        cnv_df = merge_annotations(
+            cnv_df,
+            ref_df,
+            chr_col="Chromosome",
+            start_col="Start",
+            end_col="End",
+            overlap_cutoff=overlap_cutoff,
+        )
+        cnv_df = cnv_df.with_columns(
+            pl.col("ONLINE REPORT")
+            .map_elements(get_clingen_link, return_dtype=pl.String)
+            .alias("ClinGen"),
+        ).drop("ONLINE REPORT")
 
-    def limit_genes(col, n):
-        return pl.col(col).str.split(",").list.head(n).list.join(",")
-
-    if cnv.is_empty():
+    if cnv_df.is_empty():
         return tuple([empty_table(Rename.cnv)] * 3)
 
-    # "group_by" operation required because data was exploded to become longer on
-    #   dosage-sensitive genes in the R script
-    wanted_cols = ["Locus"] + list(Rename.cnv.values()) + list(cols_keep)
-    cnv = (
+    wanted_cols = ["Locus", "ClinGen"] + list(Rename.cnv.values()) + list(cols_keep)
+
+    cnv_df = (
         add_loc(
-            cnv,
+            cnv_df,
             start_col="Start",
             end_col="End",
             chr_col="Chromosome",
@@ -557,20 +556,30 @@ def classify_cnv_fmt(
         .agg((~cs.by_name("ClinGen")).unique().first(), pl.col("ClinGen"))
         .with_columns(
             pl.col("ClinGen").list.join(", "),
-            limit_genes(Rename.cnv["All protein coding genes"], 25),
+            pl.col(Rename.cnv["All protein coding genes"])
+            .str.split(",")
+            .list.head(25)
+            .list.join(","),
         )
     )
     to_merge = (
         pl.read_csv(cnv_data_merge)
+        .with_columns(pl.col("chr").cast(pl.String))
+        .with_columns(
+            pl.when(pl.col("chr").str.starts_with("chr"))
+            .then(pl.col("chr"))
+            .otherwise("chr" + pl.col("chr"))
+        )
         .pipe(add_loc, chr_col=chr_col, start_col=start_col, end_col=end_col)
         .select("Locus", *cols_keep)
     )
     with_cn = (
-        cnv.join(to_merge, on="Locus", how="left")
+        cnv_df.join(to_merge, on="Locus", how="left")
         .select(wanted_cols)
         .cast(pl.String)
         .with_columns(cs.by_dtype(pl.String).str.replace("^$", "-"))
         .fill_null("-")
+        .rename({"callers": "Callers"})
     )
     relevant = with_cn.filter(
         (pl.col("ClinGen") != "-") & (pl.col("ClinGen").str.len_chars() > 1)
