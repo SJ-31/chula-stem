@@ -9,7 +9,7 @@ include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
 include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
-include { GET_CLINGEN_DOSAGE_SENSITIVITY; GET_CLINGEN_GENE_DISEASE_VALIDITY } from "./modules/resources.nf"
+include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY } from "./modules/resources.nf"
 
 nextflow.enable.types = true
 params {
@@ -143,10 +143,10 @@ workflow {
         .filter { v -> v.caller2cnv_file.size() > 1 }
 
     merged_cnvs = MERGE_CLASSIFY_CNV(cnv_to_merge, "hg38")
-    
+
     clingen_dosage = params.clingen_dosage ? channel.value(file(params.clingen_dosage)) : GET_CLINGEN_DOSAGE_SENSITIVITY()
     clingen_gene = params.clingen_gene ? channel.value(file(params.clingen_gene)) : GET_CLINGEN_GENE_DISEASE_VALIDITY()
-    
+
     // TODO: use clingen_gene for MSIsensorpro
 
     to_vep_tsv = tool_outs
@@ -301,8 +301,13 @@ workflow {
     patient_metadata = channel.of(params.patient_metadata)
         .flatMap { v -> v.splitCsv(header: true) }
         .filter { v -> v.patient }
-        .map { v -> record(id: v.patient, name: v.name, gender: v.gender, date_of_birth: v.date_of_birth, physician: v.physician, diagnosis: v.diagnosis, hospital: v.hospital) }
+        .map { v -> record(id: v.patient, name: v?.name, gender: v?.gender, date_of_birth: v?.date_of_birth, physician: v?.physician, diagnosis: v?.diagnosis, hospital: v?.hospital, sample_type: v?.sample_type, collection_date: v?.collection_date) }
 
+    purity_ch = tool_outs
+        .filter { v -> v?.ascat_purity_ploidy || v?.controlfreec_purity_ploidy || v?.purecn_purity_ploidy }
+        .map { v -> record(id: v.id, controlfreec_purity_ploidy: v?.controlfreec_purity_ploidy, ascat_purity_ploidy: v?.ascat_purity_ploidy, purecn_purity_ploidy: v?.purecn_purity_ploidy) }
+
+    // * Final report
     to_report = id_ch
         .join(
             format_fields.filter { v -> v.category == "germline" }.map { v -> record(id: v.id, vcf_format_germline: v.tsv) },
@@ -339,23 +344,31 @@ workflow {
             by: "id",
             remainder: true,
         )
+        .join(purity_ch, by: "id", remainder: true)
         .join(tumor_samples, by: "id", remainder: true)
         .join(normal_samples, by: "id", remainder: true)
         .join(patient_metadata, by: "id", remainder: true)
         .join(to_report_sigprofiler, by: "id", remainder: true)
         .join(to_report_optitype, by: "id", remainder: true)
 
+    report = REPORT(
+        to_report,
+        params.gene_data_cache,
+        cosmic_signatures,
+        clingen_dosage,
+        params.show_therapies,
+        // Decorations
+        params.report_title,
+        params.report_disclaimer,
+        params.report_front_page_note,
+        params.report_details_page,
+    )
+
     publish:
-
-
-    // report = REPORT(to_report, params.gene_data_cache, cosmic_signatures,params.show_therapies, params.report_title, params.report_disclaimer, params.report_front_page_note, params.report_details_page)
-
-    // * Final report
-    // TODO: build up the report channel before the tools
-
     // * Publish
 
     optitype = optitype
+    report = report
     format_fields = format_fields
     vep_tsvs = vep_tsvs
     sarek_out = sarek_out
@@ -364,6 +377,9 @@ workflow {
 }
 
 output {
+    report {
+        path { v -> v.report >> "report/${v.id}/${v.report.name}" }
+    }
     mutational_signatures {
         path { v ->
             v.dir >> "sigprofilerassignment/${v.id}/${v.dir.name}"
