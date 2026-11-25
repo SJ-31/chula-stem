@@ -12,6 +12,10 @@ process GET_CLINGEN_DOSAGE_SENSITIVITY {
     url = "https://search.clinicalgenome.org/kb/gene-dosage/downloadall"
     """
     wget -O ${out} '${url}' --no-check-certificate
+    if [[ ! -s ${out} ]]; then
+        echo "File is empty"
+        exit 1
+    fi
     """
     
 }
@@ -27,6 +31,10 @@ process GET_CLINGEN_GENE_DISEASE_VALIDITY {
     url = "https://search.clinicalgenome.org/kb/gene-validity/download"
     """
     wget -O ${out} '${url}' --no-check-certificate
+    if [[ ! -s ${out} ]]; then
+        echo "File is empty"
+        exit 1
+    fi
     """    
     
 }
@@ -41,6 +49,10 @@ process GET_CLINVAR {
     url = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz"
     """
     wget -O ${out} '${url}'
+    if [[ ! -s ${out} ]]; then
+        echo "File is empty"
+        exit 1
+    fi
     """    
 }
 
@@ -55,6 +67,10 @@ process GET_GNOMAD_CNV {
     url = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/exome_cnv/gnomad.v4.1.cnv.non_neuro.vcf.gz"
     """
     wget -O ${out} ${url}
+    if [[ ! -s ${out} ]]; then
+        echo "File is empty"
+        exit 1
+    fi
     """
 }
 
@@ -68,6 +84,10 @@ process GET_DBVAR_SOMATIC_SV {
     url = "https://ftp.ncbi.nlm.nih.gov/pub/dbVar/sandbox/dbvarhub/hg38/somatic_sv.bed"
     """
     wget -O ${out} ${url}
+    if [[ ! -s ${out} ]]; then
+        echo "File is empty"
+        exit 1
+    fi
     """
 }
 
@@ -106,7 +126,7 @@ process GET_MSI_REFERENCE {
     
     script:
     date = java.time.LocalDate.now()
-    clinvar_msi = clinvar.name
+    clinvar_msi = "msi-${clinvar.name}"
     final_file = "aggregated_msi_${date}.tsv" 
     """
     bcftools filter -i "INFO/CLNVC = 'Microsatellite'" ${clinvar} -O z >"${clinvar_msi}"
