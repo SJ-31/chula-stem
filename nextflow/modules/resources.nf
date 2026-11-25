@@ -110,7 +110,7 @@ process GET_CNV_REFERENCE {
     xan -n transform 12 'replace(_, /.*affected:(.*), Position.*/, "\$1")' | \\
     xan -n transform 13 'fmt("dbVar:{}", _)' | \\
     xan -n select 0,1,2,12,13,10,3 | \\
-    xan -n transform 6 'if(contains(_, /loss/), "DEL", "DUP")' | \\
+    xan -n transform 5 'if(contains(_, /loss/), "DEL", "DUP")' | \\
     xan fmt --tabs >> ${final_file}
     """
 }
