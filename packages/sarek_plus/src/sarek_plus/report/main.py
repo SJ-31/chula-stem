@@ -252,10 +252,10 @@ class VariantCallingReport(ResultsReport):
         filename: str,
         metadata: dict,
         paths: dict,
-        sample_somatic: str,
+        tumor_sample: str,
         other_text: dict = {},
         existing_variants_file: str = "",
-        sample_normal: str | None = None,
+        normal_sample: str | None = None,
         tmpdir: str = "temp",
         therapy_databases=["open_targets", "civic"],
         mavedb_dump: Path | None = None,
@@ -274,8 +274,8 @@ class VariantCallingReport(ResultsReport):
             bold_font=bold_font,
             other_text=other_text,
         )
-        self.sample_somatic = sample_somatic
-        self.sample_normal = sample_normal
+        self.tumor_sample = tumor_sample
+        self.normal_sample = normal_sample
         self.paths: InPaths = InPaths.new(paths)
         self.cnv_overlap_cutoff: float = cnv_overlap_cutoff
         self.spec: dict = {
@@ -331,7 +331,7 @@ class VariantCallingReport(ResultsReport):
                 style=snp_style(),
                 kws={
                     "variant_class": "small",
-                    "sample": self.sample_somatic,
+                    "sample": self.tumor_sample,
                     "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
                 },
@@ -345,7 +345,7 @@ class VariantCallingReport(ResultsReport):
                 kws={
                     "variant_class": "small",
                     "existing_variants": existing_variants,
-                    "sample": self.sample_normal,
+                    "sample": self.normal_sample,
                     "format_fields": self.paths.vcf_format_germline,
                 },
             ),
