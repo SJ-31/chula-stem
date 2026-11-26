@@ -452,6 +452,10 @@ def merge_annotations(
                 a["start"] <= b["end"] <= a["end"]
             ):
                 p_overlap = 1.00
+            elif (b["end"] >= a["start"] >= b["start"]) and (
+                b["start"] <= a["end"] <= b["end"]
+            ):
+                p_overlap = 1.00
             else:
                 denom = max(a["end"], b["end"]) - min(a["start"], b["start"])
                 numer = min(a["end"], b["end"]) - max(a["start"], b["start"])
