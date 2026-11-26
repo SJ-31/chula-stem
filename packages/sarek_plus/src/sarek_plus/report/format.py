@@ -362,7 +362,7 @@ class CNVKitResult(CopyNumberResult):
         return lf
 
 
-def msisensor_pro_fmt(msisensor_path: Path, clingen_genes: Path | None) -> tuple:
+def msisensorpro_fmt(msisensor_path: Path, clingen_gene: Path | None) -> tuple:
     wanted_cols = ["Locus"] + list(Rename.repeat.values())
     df = pl.read_csv(
         msisensor_path, separator="\t", null_values="NA", infer_schema_length=None
@@ -392,8 +392,8 @@ def msisensor_pro_fmt(msisensor_path: Path, clingen_genes: Path | None) -> tuple
         + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
     )
 
-    if clingen_genes is not None:
-        clingen_df = read_clingen(clingen_genes)
+    if clingen_gene is not None:
+        clingen_df = read_clingen(clingen_gene)
         df = df.join(
             clingen_df, left_on="symbol", right_on="GENE SYMBOL", how="left"
         ).with_columns(

@@ -123,6 +123,7 @@ class InPaths:
     classify_cnv: Path | None
     cnv_data: Path | None
     clingen_dosage_sensitivity: Path | None
+    clingen_gene: Path | None
     cnv_reference: Path | None
     msi_reference: Path | None
     # purecn_curation: Path  # "*.csv", output of `createCurationFile`
@@ -135,7 +136,7 @@ class InPaths:
     freec_purity_ploidy: Path | None
     purecn_purity_ploidy: Path | None
     sigprofiler: Path | None  # Sigprofiler results
-    msisensor_pro: Path | None
+    msisensorpro: Path | None
     cosmic_signatures: Path | None  # Reference file with data on cosmic signatures
     vcf_format_somatic: Path | None
     vcf_format_germline: Path | None
@@ -310,7 +311,7 @@ class VariantCallingReport(ResultsReport):
                 "is_list_separator": ",",
                 "column": "All protein coding genes",
             },
-            {"file": self.paths.msisensor_pro, "column": "gene_name"},
+            {"file": self.paths.msisensorpro, "column": "gene_name"},
         ]
         if self.show_therapies:
             gene_list = fr.get_genes(gene_spec)
@@ -400,8 +401,12 @@ class VariantCallingReport(ResultsReport):
                 "repeat",
                 "Tandem Repeats",
                 fmt_fn=fr.msisensor_pro_fmt,
-                path=self.paths.msisensor_pro,
+                path=self.paths.msisensorpro,
                 style=repeat_style(),
+                kws={
+                    "msi_reference": self.paths.msi_reference,
+                    "clingen_gene": self.paths.clingen_gene,
+                },
             ),
         ]
 

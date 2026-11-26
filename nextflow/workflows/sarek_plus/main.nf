@@ -414,6 +414,7 @@ workflow {
         report_cache,
         cosmic_signatures,
         clingen_dosage,
+        clingen_gene,
         cnv_ref,
         msi_ref,
         params.show_therapies,

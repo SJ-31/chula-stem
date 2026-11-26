@@ -39,6 +39,7 @@ process REPORT {
         optitype: Path?,
         ascat_purity_ploidy: String?,
         controlfreec_purity_ploidy: String?,
+        msisensorpro: Path?,
         purecn_purity_ploidy: Path?,
         vep_sv_somatic: Path?,
         vep_sv_germline: Path?,
@@ -49,6 +50,7 @@ process REPORT {
     cache_path: String
     cosmic_signatures: String?
     clingen_dosage_sensitivity: Path
+    clingen_gene: Path
     cnv_reference: Path
     msi_reference: Path
     show_therapies: Boolean
@@ -56,10 +58,10 @@ process REPORT {
     disclaimer: String?
     front_page_note: String?
     details: String?
-        
+    filters: Map
 
     output:
-    record(id: String, report: file(filename), tmpdir: file("report_tmp"))
+    record(id: id, report: file(filename), tmpdir: file("report_tmp"))
 
     topic:
     record(id: id, process: "report", file: file("report.log")) >> "logs"
@@ -84,6 +86,8 @@ process REPORT {
         "cosmic_signatures": cosmic_signatures,
         "sigprofiler": sigprofiler,
         "cnv_data": cnv_data,
+        "msisensorpro": msisensorpro,
+        "clingen_gene": clingen_gene,
         "cnv_reference": cnv_reference,
         "clingen_dosage_sensitivity": clingen_dosage_sensitivity,
         "msi_reference": msi_reference,
