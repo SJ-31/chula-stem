@@ -128,8 +128,7 @@ class Widths:
         "Repeat Unit": AVAILABLE_WIDTH * 0.12,
         "Repeat Number": AVAILABLE_WIDTH * 0.08,
         "Affected Gene": AVAILABLE_WIDTH * 0.12,
-        "ClinGen": AVAILABLE_WIDTH * 0.08,
-        "Database/Study Records": AVAILABLE_WIDTH * 0.39,
+        "ClinGen": AVAILABLE_WIDTH * 0.47,
     }
     signature = {
         "Signature": AVAILABLE_WIDTH * 0.12,
@@ -186,8 +185,7 @@ class Rename:
         "repeat_unit_bases": "Repeat Unit",
         "repeat_times": "Repeat Number",
         "gene_name": "Affected Gene",
-        "ClinGen_report": "ClinGen",
-        "source": "Source",
+        "clingen": "ClinGen",
     }
 
 

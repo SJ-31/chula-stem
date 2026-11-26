@@ -362,33 +362,57 @@ class CNVKitResult(CopyNumberResult):
         return lf
 
 
-def msisensor_pro_fmt(msisensor_path: Path) -> tuple:
+def msisensor_pro_fmt(msisensor_path: Path, clingen_genes: Path | None) -> tuple:
     wanted_cols = ["Locus"] + list(Rename.repeat.values())
     df = pl.read_csv(
         msisensor_path, separator="\t", null_values="NA", infer_schema_length=None
     )
     if df.is_empty():
         return tuple([empty_table(Rename.repeat.values())] * 3)
-    if "repeat_unit_bases" not in df.columns:
-        df = df.with_columns(repeat_unit_bases=pl.lit(None))
+
+    coords = Ensembl116.coords("transcript", versioned=False)
+    ensembl2symbol = Ensembl116.name_mapping(
+        "ensembl_transcript", "gene_name", versioned=False
+    )
+
+    coords = coords.with_columns(
+        pl.col("ensembl_transcript")
+        .replace_strict(ensembl2symbol, default=None)
+        .alias("symbol")
+    ).filter(pl.col("symbol").is_not_null())
+
+    df.join_where(
+        coords,
+        pl.col("location") <= pl.col("end"),
+        pl.col("location") >= pl.col("start"),
+    ).unique(["location", "symbol"]).drop("start", "end").rename(
+        {"location": "start"}
+    ).with_columns(
+        end=pl.col("start")
+        + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
+    )
+
+    if clingen_genes is not None:
+        clingen_df = read_clingen(clingen_genes)
+        df = df.join(
+            clingen_df, left_on="symbol", right_on="GENE SYMBOL", how="left"
+        ).with_columns(
+            pl.when(pl.col("ONLINE REPORT").is_not_null())
+            .then(
+                pl.struct(d="DISEASE LABEL", r="ONLINE REPORT").map_elements(
+                    lambda x: add_link(x["d"], x["r"], underline="yes"),
+                    return_dtype=pl.String,
+                )
+            )
+            .otherwise(pl.lit(None))
+            .alias("clingen")
+        )
+    else:
+        df = df.with_columns(pl.lit(None).alias("clingen"))
+
     df = (
-        add_loc(df, start_col="Start", end_col="End")
-        .with_columns(
-            pl.col("ClinGen_report").map_elements(
-                get_clingen_link, return_dtype=pl.String
-            )
-        )
+        add_loc(df, start_col="start", end_col="end")
         .filter(pl.col("gene_name").is_not_null())
-        .with_columns(
-            pl.struct(s="source", acc="accession")
-            .map_elements(
-                lambda x: (
-                    dbvar_link(x["acc"]) if x["acc"] != "NA" and x["acc"] else x["s"]
-                ),
-                return_dtype=pl.String,
-            )
-            .alias("source")
-        )
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
         .cast(pl.String)
