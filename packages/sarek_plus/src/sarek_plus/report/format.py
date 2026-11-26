@@ -362,7 +362,11 @@ class CNVKitResult(CopyNumberResult):
         return lf
 
 
-def msisensorpro_fmt(msisensor_path: Path, clingen_gene: Path | None) -> tuple:
+def msisensorpro_fmt(
+    msisensor_path: Path,
+    clingen_gene: Path | None = None,
+    msi_reference: Path | None = None,
+) -> tuple:
     wanted_cols = ["Locus"] + list(Rename.repeat.values())
     df = pl.read_csv(
         msisensor_path, separator="\t", null_values="NA", infer_schema_length=None
@@ -385,41 +389,71 @@ def msisensorpro_fmt(msisensor_path: Path, clingen_gene: Path | None) -> tuple:
         coords,
         pl.col("location") <= pl.col("end"),
         pl.col("location") >= pl.col("start"),
+        how="left",
     ).unique(["location", "symbol"]).drop("start", "end").rename(
         {"location": "start"}
     ).with_columns(
         end=pl.col("start")
         + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
-    )
+    ).with_row_index()
 
     if clingen_gene is not None:
         clingen_df = read_clingen(clingen_gene)
-        df = df.join(
-            clingen_df, left_on="symbol", right_on="GENE SYMBOL", how="left"
-        ).with_columns(
-            pl.when(pl.col("ONLINE REPORT").is_not_null())
-            .then(
-                pl.struct(d="DISEASE LABEL", r="ONLINE REPORT").map_elements(
-                    lambda x: add_link(x["d"], x["r"], underline="yes"),
-                    return_dtype=pl.String,
+        with_cg = (
+            df.join(clingen_df, left_on="symbol", right_on="GENE SYMBOL")
+            .with_columns(
+                pl.when(pl.col("ONLINE REPORT").is_not_null())
+                .then(
+                    pl.struct(d="DISEASE LABEL", r="ONLINE REPORT").map_elements(
+                        lambda x: add_link(
+                            f"ClinGen Disease:{x['d']}", x["r"], underline="yes"
+                        ),
+                        return_dtype=pl.String,
+                    )
                 )
+                .otherwise(pl.lit(None))
+                .alias("ref")
             )
-            .otherwise(pl.lit(None))
-            .alias("clingen")
+            .filter(pl.col("ref").is_not_null())
         )
     else:
-        df = df.with_columns(pl.lit(None).alias("clingen"))
+        with_cg = pl.DataFrame()
+
+    if msi_reference is not None:
+        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."])
+        with_ref = (
+            merge_annotations(df, msi_ref, chr_col="chromosome")
+            .with_columns(
+                pl.when(pl.col("accession").is_not_null())
+                .then(pl.col("source") + ":" + pl.col("accession"))
+                .otherwise(pl.lit(None))
+                .alias("ref")
+            )
+            .filter(pl.col("ref").is_not_null())
+        )
+    else:
+        with_ref = pl.DataFrame()
+
+    if with_ref.is_empty() and with_cg.is_empty():
+        df = df.with_columns(pl.lit(None).alias("ref"))
+    elif not with_ref.is_empty() and not with_cg.is_empty():
+        df = pl.concat([with_ref, with_cg], how="diagonal_relaxed").unique("index")
+    elif not with_ref.is_empty():
+        df = with_ref
+    else:
+        df = with_cg
 
     df = (
         add_loc(df, start_col="start", end_col="end")
         .filter(pl.col("gene_name").is_not_null())
+        .drop("index")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
         .cast(pl.String)
         .fill_null("-")
     )
-    relevant = df.filter(pl.col("ClinGen") != "-").select(wanted_cols)
-    nonrelevant = df.filter(pl.col("ClinGen") == "-").select(wanted_cols)
+    relevant = df.filter(pl.col("References") != "-").select(wanted_cols)
+    nonrelevant = df.filter(pl.col("References") == "-").select(wanted_cols)
     return df, relevant, nonrelevant
 
 
