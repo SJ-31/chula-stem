@@ -9,6 +9,7 @@ include { UPDATE_GENE_CACHE } from "./modules/update_gene_cache.nf"
 include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
 include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
+include { MSISENSORPRO ; MSISENSORPRO_SCAN } from "./modules/msisensorpro.nf"
 include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY ; GET_CLINVAR ; GET_DBVAR_SOMATIC_SV ; GET_CNV_REFERENCE ; GET_MSI_REFERENCE ; GET_GNOMAD_CNV } from "./modules/resources.nf"
 
 nextflow.enable.types = true
@@ -23,7 +24,7 @@ params {
     // CSV file with seven fields: patient, name, gender, date_of_birth,
     // physician, diagnosis, hospital
     // `patient` must match the patient name in the original sarek manifest
-    tools: String = "purecn,optitype,sigprofiler"
+    tools: String = "purecn,optitype,sigprofiler,msisensorpro"
     gene_data_cache: String = ""
     sigprofiler_volume: String?
     sigprofiler_exclude: Path?
@@ -31,7 +32,9 @@ params {
     open_targets: String?
     panel_of_normals: Path?
     baits: Path?
+    save_references: Boolean = true
     mappability: String?
+    msisensorpro_scan: String?
     purecn_bait_intervals: Path?
     purecn_mapping_bias: Path?
     purecn_normaldb: Path?
@@ -48,10 +51,13 @@ params {
     report_front_page_note: String = "FRONT PAGE NOTE PLACEHOLDER"
     report_details_page: String = "DETAILS PLACEHOLDER"
 }
+// TODO: Some report formatting stuff you need to work on
+//      1. Properly link to the PubChemID for chembl data
+//          and also use the common name or whatever
+//      2. Use numbered links for OpenTargets data sources
 // TODO: use 'topics' to extract versions as well as logs
 // https://docs.seqera.io/nextflow/tutorials/topic-channels/
 // TODO: integrate Mave data with the report
-// TODO: combine everything for the report
 
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
 
@@ -94,8 +100,9 @@ workflow {
         .map { v -> record(id: v.id, tumor_sample: v.tumor_sample) }
         .unique()
     normal_samples = tool_outs
-        .filter{ v -> v.normal_sample && !v.normal_sample.isEmpty() }
-        .map { v -> record(id: v.id, normal_sample: v.normal_sample) }.unique()
+        .filter { v -> v.normal_sample && !v.normal_sample.isEmpty() }
+        .map { v -> record(id: v.id, normal_sample: v.normal_sample) }
+        .unique()
 
     sv_tumor_to_concat = tool_outs
         .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }
@@ -304,6 +311,42 @@ workflow {
         cosmic_signatures = null
     }
 
+    if ("msisensorpro" in tools) {
+        // ** MSIsensorpro
+        // [2026-11-26 Thu] Added because sarek was having
+        // trouble running with msisensorpro enabled
+        if (!params.msisensorpro_scan) {
+            checkValidFile(params.genome, "Genome FASTA is required if no scan file for msisensorpro is provided")
+        }
+        
+        msisensorpro_scan = params.msisensorpro_scan ? channel.value(file(params.msisensorpro_scan)) : MSISENSORPRO_SCAN(params.genome) 
+        to_msisensorpro = preprocessed
+            .filter { v -> v.status == 1 }
+            .map { v ->
+                record(
+                    id: v.id,
+                    tumor_bam: file(v.recal),
+                    tumor_bam_index: file(v.recal_index),
+                )
+            }
+            .join(
+                preprocessed.filter { v -> v.status == 0 }.map { v ->
+                    record(
+                        id: v.id,
+                        normal_bam: file(v.recal),
+                        normal_bam_index: file(v.recal_index),
+                    )
+                },
+                by: "id",
+                remainder: true,
+            )
+        msisensorpro = MSISENSORPRO(to_msisensorpro, msisensorpro_scan, "exome")
+    }
+    else {
+        msisensorpro = channel.empty()
+        msisensorpro_scan = channel.value(null)
+    }
+
     patient_metadata = channel.of(params.patient_metadata)
         .flatMap { v -> v.splitCsv(header: true) }
         .filter { v -> v.patient }
@@ -317,11 +360,11 @@ workflow {
     clinvar = params.clinvar ? channel.value(file(params.clinvar)) : GET_CLINVAR()
     dbvar_somatic_sv = params.dbvar_somatic_sv ? channel.value(file(params.dbvar_somatic_sv)) : GET_DBVAR_SOMATIC_SV()
     gnomad_cnv = params.gnomad_cnv ? channel.value(file(params.gnomad_cnv)) : GET_GNOMAD_CNV()
-    
+
     msi_ref = GET_MSI_REFERENCE(clinvar, dbvar_somatic_sv)
     cnv_ref = GET_CNV_REFERENCE(gnomad_cnv, dbvar_somatic_sv)
-    
-    
+
+
     // * Final report
     to_report = id_ch
         .join(
@@ -368,7 +411,7 @@ workflow {
 
     report = REPORT(
         to_report,
-        params.gene_data_cache,
+        report_cache,
         cosmic_signatures,
         clingen_dosage,
         cnv_ref,
@@ -384,16 +427,35 @@ workflow {
     publish:
     // * Publish
 
+    // TODO: also publish the downloaded references, conditionally
+    // if parameter save_references is true
+    // TODO: can save some other stuff as an index from the report channel
     optitype = optitype
+    // to_index = to_report
     report = report
     format_fields = format_fields
     vep_tsvs = vep_tsvs
     sarek_out = sarek_out
     mutational_signatures = sigprofiler
+    msisensorpro = msisensorpro
     merged_cnvs = merged_cnvs
 }
 
 output {
+    // to_index {
+
+    //     index {
+
+    //     }
+    // }
+    msisensorpro {
+        path { v ->
+            v.unstable >> "msisensorpro/${v.id}/${v.unstable.name}"
+            v.all >> "msisensorpro/${v.id}/${v.all.name}"
+            v.summary >> "msisensorpro/${v.id}/${v.summary.name}"
+            v.dis >> "msisensorpro/${v.id}/${v.dis.name}"
+        }
+    }
     report {
         path { v -> v.report >> "report/${v.id}/${v.report.name}" }
     }
