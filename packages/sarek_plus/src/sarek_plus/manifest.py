@@ -18,8 +18,8 @@ OUTPUT_TYPE: TypeAlias = Literal["tumor_only", "paired", "germline"]
 @define
 class PatientOutputs:
     name: str
-    tumor: str
-    normal: str
+    tumor: str | None
+    normal: str | None
     config: str
     ot: OUTPUT_TYPE = field(
         init=False,
@@ -176,13 +176,13 @@ def group_samples(samples: list[dict], config: dict) -> list[tuple[str, str]]:
         else:
             tumors.append(s["sample"])
     if len(normals) == 0:
-        return [("", t) for t in tumors]
+        return [(None, t) for t in tumors]
     elif len(tumors) == "1":
-        return [(n, "") for n in normals]
+        return [(n, None) for n in normals]
     paired = list(product(normals, tumors))
     if config.get("only_paired_variant_calling", True):
         return paired
-    return paired + [(n, "") for n in normals]
+    return paired + [(n, None) for n in normals]
 
 
 def _make_sarek_manifest(

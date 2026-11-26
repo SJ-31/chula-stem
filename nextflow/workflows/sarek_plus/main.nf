@@ -89,8 +89,13 @@ workflow {
     }
 
     id_ch = tool_outs.map { v -> v.id }.unique().map { v -> record(id: v) }
-    tumor_samples = tool_outs.map { v -> record(id: v.id, tumor_sample: v.tumor_sample) }.unique()
-    normal_samples = tool_outs.map { v -> record(id: v.id, normal_sample: v.normal_sample) }.unique()
+    tumor_samples = tool_outs
+        .filter { v -> v.tumor_sample && !v.tumor_sample.isEmpty() }
+        .map { v -> record(id: v.id, tumor_sample: v.tumor_sample) }
+        .unique()
+    normal_samples = tool_outs
+        .filter{ v -> v.normal_sample && !v.normal_sample.isEmpty() }
+        .map { v -> record(id: v.id, normal_sample: v.normal_sample) }.unique()
 
     sv_tumor_to_concat = tool_outs
         .filter { v -> v.vep_manta_somatic || v.vep_tiddit || v.vep_manta_diploid }

@@ -44,8 +44,8 @@ def entry_point(
     report = VariantCallingReport(
         filename=output,
         metadata=config["metadata"],
-        sample_normal=config["sample_normal"],
-        sample_somatic=config["sample_somatic"],
+        normal_sample=config["normal_sample"],
+        tumor_sample=config["tumor_sample"],
         other_text=config["other_text"],
         tmpdir=tmpdir,
         paths=config["paths"],
