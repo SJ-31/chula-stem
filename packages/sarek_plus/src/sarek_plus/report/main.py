@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
+import polars.selectors as cs
 import pymupdf
 from attrs import define, field, fields
 from pymupdf import Document, Page
@@ -163,7 +164,11 @@ class InPaths:
 def read_purity(paths: InPaths) -> list:
     tmp = {"caller": [], "purity": [], "ploidy": []}
     if paths.ascat_purity_ploidy:
-        df = pl.read_csv(paths.ascat_purity_ploidy, separator="\t").cast(pl.String)
+        df = (
+            pl.read_csv(paths.ascat_purity_ploidy, separator="\t")
+            .with_columns(cs.by_dtype(pl.Float64).round(2))
+            .cast(pl.String)
+        )
         tmp["caller"].append("ascat")
         tmp["purity"].append(df["AberrantCellFraction"][0])
         tmp["ploidy"].append(df["Ploidy"][0])
@@ -176,11 +181,15 @@ def read_purity(paths: InPaths) -> list:
         )
         vals = dict(zip(df["var"], df["val"]))
         tmp["caller"].append("freec")
-        tmp["ploidy"].append(vals["Output_Ploidy"])
+        tmp["ploidy"].append(round(vals["Output_Ploidy"], 2))
         purity = vals["Sample_Purity"]
-        tmp["purity"].append(purity if purity != 1 else "-")
+        tmp["purity"].append(round(purity, 2) if purity != 1 else "-")
     if paths.purecn_purity_ploidy:
-        df = pl.read_csv(paths.purecn_purity_ploidy).cast(pl.String)
+        df = (
+            pl.read_csv(paths.purecn_purity_ploidy)
+            .with_columns(cs.by_dtype(pl.Float64).round(2))
+            .cast(pl.String)
+        )
         tmp["caller"].append("purecn")
         tmp["purity"].append(df["Purity"][0])
         tmp["ploidy"].append(df["Ploidy"][0])
@@ -693,11 +702,6 @@ class VariantCallingReport(ResultsReport):
                 c,
                 d,
             )
-            c.saveState()
-            c.setLineWidth(0.9)
-            c.setStrokeColor("#86cfd5")
-            y1 = cm * 21
-            c.line(cm * 2, y1, cm * 2 + AVAILABLE_WIDTH, y1)
 
         doc.build(
             [
@@ -799,7 +803,7 @@ class VariantCallingReport(ResultsReport):
         toc: list = []
         doc: Document = pymupdf.open()
 
-        offset = 3  # Account for front page, stats and TOC page
+        offset = 2  # Account for front page, stats and TOC page
         doc.insert_file("front_page.pdf")
         doc.insert_file("ext.pdf")
         if self.show_therapies:
