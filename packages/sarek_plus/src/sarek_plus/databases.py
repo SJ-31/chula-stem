@@ -65,7 +65,9 @@ def get_therapy_df(
     - "db_link": link to page of association in database
     """
     db_mapping = {"civic": Civic, "open_targets": OpenTargets}
-    therapy_dbs: list[TherapyDB] = [db_mapping[db](cache) for db in dbs]
+    therapy_dbs: list[TherapyDB] = [
+        db_mapping[db](cache, read_only=not lookup) for db in dbs
+    ]
     temp: list[pl.DataFrame] = []
     genes_copy: set = copy.copy(genes)
     if not attempt_failed and not_in_db_file and os.path.exists(not_in_db_file):
@@ -129,6 +131,7 @@ class TherapyDB(ABC):
     )
     batched: bool
     db: duckdb.DuckDBPyConnection
+    read_only: bool = True
 
     @staticmethod
     def schema_shared() -> dict:
@@ -165,9 +168,10 @@ class TherapyDB(ABC):
         schema_concat = ",\n    ".join(
             f"{name} {dtype}" for name, dtype in self.schema.items()
         )
-        self.db.execute(
-            f"CREATE TABLE IF NOT EXISTS {self.name} (\n    {schema_concat}\n)"
-        )
+        if not self.read_only:
+            self.db.execute(
+                f"CREATE TABLE IF NOT EXISTS {self.name} (\n    {schema_concat}\n)"
+            )
         previous: pl.DataFrame = self.db.query(f"SELECT * FROM {self.name}").pl()
         if not lookup:
             return previous.filter(pl.col("gene").is_in(genes))
@@ -238,12 +242,13 @@ class Civic(TherapyDB):
         "db": "VARCHAR",
     }
 
-    def __init__(self, cache: str | Path = "") -> None:
+    def __init__(self, cache: str | Path = "", read_only: bool = True) -> None:
         transport = AIOHTTPTransport(url="https://civicdb.org/api/graphql")
         self.client: Client = Client(
             transport=transport, fetch_schema_from_transport=True
         )
-        self.db: duckdb.DuckDBPyConnection = duckdb.connect(cache)
+        self.db: duckdb.DuckDBPyConnection = duckdb.connect(cache, read_only=read_only)
+        self.read_only = read_only
 
         self.gene_query: str = gql(
             """
@@ -494,7 +499,7 @@ class OpenTargets(TherapyDB):
         "db": "VARCHAR",
     }
 
-    def __init__(self, cache) -> None:
+    def __init__(self, cache, read_only: bool = True) -> None:
         """
         Parameters
         ----------
@@ -504,7 +509,8 @@ class OpenTargets(TherapyDB):
             Must have two directories with parquet files:
             `clinical_target` and `clinical_report`
         """
-        self.db: duckdb.DuckDBPyConnection = duckdb.connect(cache)
+        self.db: duckdb.DuckDBPyConnection = duckdb.connect(cache, read_only=read_only)
+        self.read_only = read_only
         if (ot_dir := os.environ.get("OPEN_TARGETS_DUMP")) and Path(ot_dir).exists():
             print(f"INFO: Open Targets directory set to {ot_dir} from env")
             self.data_dir: Path | None = Path(ot_dir)
