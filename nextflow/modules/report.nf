@@ -16,6 +16,8 @@ def pathsIntoString(map: Map) {
 
 process REPORT {
     cache false
+    // WARNING: it's possible for a leftover running process
+    // of "UPDATE_GENE_CACHE" to interfere with report generation
 
     input:
     record(
@@ -54,6 +56,7 @@ process REPORT {
     disclaimer: String?
     front_page_note: String?
     details: String?
+        
 
     output:
     record(id: String, report: file(filename), tmpdir: file("report_tmp"))
@@ -84,10 +87,15 @@ process REPORT {
     ]
     other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "details": details]
     config = ["paths": pathsIntoString(paths), "metadata": pathsIntoString(patient_metadata), "other_text": pathsIntoString(other_text), "download_therapy_data": false, "show_therapies": show_therapies, "tumor_sample": tumor_sample, "normal_sample": normal_sample]
+    
+    to_move = [vcf_format_somatic, vcf_format_germline, vep_small_somatic, vep_small_germline, optitype, purecn_purity_ploidy, vep_sv_germline, vep_sv_somatic, classify_cnv, cnv_data, sigprofiler, clingen_dosage_sensitivity, cnv_reference, msi_reference].findAll{ v -> v != null }.join(" ")
 
     json = groovy.json.JsonOutput.toJson(config)
     json_text = groovy.json.JsonOutput.prettyPrint(json)
     """
+    mkdir report_tmp
+    mv ${to_move} report_tmp
+    
     echo '${json_text}' > config.json
     
     pipeline_report -c config.json \\
