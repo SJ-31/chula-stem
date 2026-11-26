@@ -1,11 +1,25 @@
 nextflow.enable.types = true
 
 
+def pathsIntoString(map: Map) {
+    def result = [:]
+    map.each { k, v ->
+        if (v instanceof String) {
+            result[k] = v
+        }
+        else {
+            result[k] = v?.toUriString()
+        }
+    }
+    result
+}
+
 process REPORT {
+    cache false
+
     input:
     record(
         id: String,
-        // Patient metadata
         name: String?,
         gender: String?,
         date_of_birth: String?,
@@ -16,7 +30,6 @@ process REPORT {
         collection_date: String?,
         tumor_sample: String,
         normal_sample: String,
-        // Tool outputs
         vcf_format_somatic: Path?,
         vcf_format_germline: Path?,
         vep_small_somatic: Path?,
@@ -49,6 +62,7 @@ process REPORT {
     record(id: id, process: "report", file: file("report.log")) >> "logs"
 
     script:
+
     filename = "${id}-report.pdf"
     patient_metadata = ["Name": name, "Gender": gender, "Date of Birth": date_of_birth, "Physician": physician, "Diagnosis": diagnosis, "Hospital": hospital, "sample_type": sample_type, "collection_date": collection_date]
     paths = [
@@ -65,18 +79,22 @@ process REPORT {
         "cosmic_signatures": cosmic_signatures,
         "sigprofiler": sigprofiler,
         "cnv_reference": cnv_reference,
-        "clingen_dosage_sensitivity": clingen_dosage_sensitivity, 
+        "clingen_dosage_sensitivity": clingen_dosage_sensitivity,
         "msi_reference": msi_reference,
     ]
     other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "details": details]
-    config = ["paths": paths, "metadata": patient_metadata, "other_text": other_text, "download_therapy_data": false, "show_therapies": show_therapies]
-    json_text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config))
+    config = ["paths": pathsIntoString(paths), "metadata": pathsIntoString(patient_metadata), "other_text": pathsIntoString(other_text), "download_therapy_data": false, "show_therapies": show_therapies, "tumor_sample": tumor_sample, "normal_sample": normal_sample]
+
+    json = groovy.json.JsonOutput.toJson(config)
+    json_text = groovy.json.JsonOutput.prettyPrint(json)
     """
     echo '${json_text}' > config.json
     
     pipeline_report -c config.json \\
         -o ${filename} \\
         -d ./report_tmp
+
+    cp config.json report_tmp
 
     get_nextflow_log.bash report.log
     """
