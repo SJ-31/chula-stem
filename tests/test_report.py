@@ -187,6 +187,11 @@ def gen_report_paths(sample) -> dict[str, Path | None]:
         "clingen_dosage_sensitivity": sarek
         / "reference"
         / "Clingen-Dosage-Sensitivity-2026-11-25.csv",
+        "msisensorpro": sarek_plus
+        / "msisensorpro"
+        / sample
+        / f"{sample}-MSIsensor-pro_all.tsv",  # NOTE: would normally give 'unstable' but
+        # for testing purposes use all to ensure there are MSI observations to format
         "sigprofiler": sarek_plus
         / "sigprofilerassignment"
         / sample
@@ -206,8 +211,8 @@ def test_report():
     paths = gen_report_paths(sample)
     report = VariantCallingReport(
         filename=outfile,
-        sample_somatic=f"{sample}-tumor",
-        sample_normal=f"{sample}-normal",
+        tumor_sample=f"{sample}-tumor",
+        normal_sample=f"{sample}-normal",
         other_text={
             "title": "Test WES",
             "disclaimer": "DISCLAIMER",

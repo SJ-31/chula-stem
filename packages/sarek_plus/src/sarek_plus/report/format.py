@@ -385,17 +385,22 @@ def msisensorpro_fmt(
         .alias("symbol")
     ).filter(pl.col("symbol").is_not_null())
 
-    df.join_where(
-        coords,
-        pl.col("location") <= pl.col("end"),
-        pl.col("location") >= pl.col("start"),
-        how="left",
-    ).unique(["location", "symbol"]).drop("start", "end").rename(
-        {"location": "start"}
-    ).with_columns(
-        end=pl.col("start")
-        + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
-    ).with_row_index()
+    df = (
+        df.join_where(
+            coords,
+            pl.col("location") <= pl.col("end"),
+            pl.col("location") >= pl.col("start"),
+            how="left",
+        )
+        .unique(["location", "symbol"])
+        .drop("start", "end")
+        .rename({"location": "start"})
+        .with_columns(
+            end=pl.col("start")
+            + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
+        )
+        .with_row_index("msi_idx")
+    )
 
     if clingen_gene is not None:
         clingen_df = read_clingen(clingen_gene)
@@ -420,7 +425,9 @@ def msisensorpro_fmt(
         with_cg = pl.DataFrame()
 
     if msi_reference is not None:
-        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."])
+        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."]).rename(
+            {"chr": "chromosome"}
+        )
         with_ref = (
             merge_annotations(df, msi_ref, chr_col="chromosome")
             .with_columns(
@@ -437,7 +444,7 @@ def msisensorpro_fmt(
     if with_ref.is_empty() and with_cg.is_empty():
         df = df.with_columns(pl.lit(None).alias("ref"))
     elif not with_ref.is_empty() and not with_cg.is_empty():
-        df = pl.concat([with_ref, with_cg], how="diagonal_relaxed").unique("index")
+        df = pl.concat([with_ref, with_cg], how="diagonal_relaxed").unique("msi_idx")
     elif not with_ref.is_empty():
         df = with_ref
     else:
@@ -445,8 +452,7 @@ def msisensorpro_fmt(
 
     df = (
         add_loc(df, start_col="start", end_col="end")
-        .filter(pl.col("gene_name").is_not_null())
-        .drop("index")
+        .drop("msi_idx")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
         .cast(pl.String)

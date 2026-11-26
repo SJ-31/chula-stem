@@ -400,7 +400,7 @@ class VariantCallingReport(ResultsReport):
             VariantTable(
                 "repeat",
                 "Tandem Repeats",
-                fmt_fn=fr.msisensor_pro_fmt,
+                fmt_fn=fr.msisensorpro_fmt,
                 path=self.paths.msisensorpro,
                 style=repeat_style(),
                 kws={
@@ -430,7 +430,7 @@ class VariantCallingReport(ResultsReport):
                 spec["gene_col"] = Rename.cnv["All protein coding genes"]
                 spec["separator"] = ","
             elif vt.vtype == "repeat":
-                spec["gene_col"] = Rename.repeat["gene_name"]
+                spec["gene_col"] = Rename.repeat["symbol"]
             variant_spec.append(spec)
         if self.show_therapies:
             self.data["therapies"], self.data["study_references"] = fr.therapy_fmt(
