@@ -341,10 +341,12 @@ workflow {
                 remainder: true,
             )
         msisensorpro = MSISENSORPRO(to_msisensorpro, msisensorpro_scan, "exome")
+        to_report_msisensorpro = msisensorpro.map{ v -> record(id: v.id, msisensorpro: v.unstable) }
     }
     else {
         msisensorpro = channel.empty()
         msisensorpro_scan = channel.value(null)
+        to_report_msisensorpro = channel.empty()
     }
 
     patient_metadata = channel.of(params.patient_metadata)
@@ -408,6 +410,7 @@ workflow {
         .join(patient_metadata, by: "id", remainder: true)
         .join(to_report_sigprofiler, by: "id", remainder: true)
         .join(to_report_optitype, by: "id", remainder: true)
+        .join(to_report_msisensorpro, by: "id", remainder: true)
 
     report = REPORT(
         to_report,
