@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Literal
 
 import polars as pl
+import polars.selectors as cs
+import yaml
 from attrs import define, field, fields
 
 
@@ -16,34 +20,74 @@ def split_intersect(
         >= min
     )
 
+
 @define
 class VariantFilters:
     @classmethod
     def new(cls, spec: dict) -> VariantFilters:
         pass
 
-    def validate(self, df: pl.DataFrame) -> pl.DataFrame:
+    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         print("WARNING: validate not implemented")
         return df
 
 
 @define
-class SmallVariantFilters(VariantFilters):
-    af: float = 0.0
-    vrs: int = 0
-    vrs_mode: Literal["any", "all"] = "any"
+class AnnotatedVariantFilters(VariantFilters):
+    min_af: float = 0.0
+    min_ad: int = 0
+    ad_mode: Literal["any", "all"] = "any"
+    vep_impact: set[str] = field(factory=set, converter=set)
+    allow_missing_format: bool = False
     af_mode: Literal["any", "all"] = "any"
-    consequence: list[str] = field(factory=list)
-    hgvs: list[str] = field(factory=list)
+    consequence: set[str] = field(factory=set, converter=set)
+    clinsig: set[str] = field(factory=set, converter=set)
+    biotypes: set[str] = field(factory=set, converter=set)
+    existing_variants: set[str] = field(
+        factory=set,
+        converter=lambda x: set(Path(x).read_text().splitlines())
+        if isinstance(x, str) and Path(x).exists()
+        else set(x),
+    )
+    hgvs: set[str] = field(factory=set)
+    min_callers: int = 1
 
     def validate_format_fields(
         self, df: pl.LazyFrame | pl.DataFrame
     ) -> pl.LazyFrame | pl.DataFrame:
-        pass
+        exprs = []
+        for prop, suffix, num in (
+            (self.af_mode, "_AF", self.min_ad),
+            (self.ad_mode, "_AD", self.min_af),
+        ):
+            if prop == "any":
+                exprs.append(pl.any_horizontal(cs.ends_with(suffix) > num))
+            else:
+                exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
+        return df.filter(*exprs)
 
-    def validate(self, df: pl.DataFrame) -> pl.DataFrame:
-        return df  # BUG: temporary
-        return df.filter(pl.col("VAF") >= self.af, pl.col("VRS"))
+    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+        cols = (
+            df.columns if isinstance(df, pl.DataFrame) else df.collect_schema().names()
+        )
+        exprs = []
+        for prop, colname in (
+            (self.existing_variants, "Existing_variation"),
+            (self.clinsig, "CLIN_SIG"),
+            (self.consequence, "Consequence"),
+        ):
+            if prop and colname in cols:
+                exprs.append(split_intersect(colname, prop))
+        for prop, colname in (
+            (self.biotypes, "BIOTYPE"),
+            (self.hgvs, "HGVS"),
+            (self.vep_impact, "IMPACT"),
+        ):
+            if prop and colname in cols:
+                exprs.append(pl.col(colname).is_in(prop))
+        if "NCALLERS" in cols and self.min_callers > 1:
+            exprs.append(pl.col("NCALLERS") >= self.min_callers)
+        return df.filter(*exprs)
 
 
 @define
@@ -53,7 +97,7 @@ class CopyNumberVariantFilters(VariantFilters):
 
     def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         exprs = [
-            pl.col("All protein coding genes").str.split(",").list.n_unique()
+            pl.col("Genes in Region").str.split(",").list.n_unique()
             > self.n_genes_in_region
         ]
         if self.clinvar:
@@ -74,35 +118,28 @@ class RepeatFilters(VariantFilters):
 
 
 @define
-class StructuralVariantFilters(VariantFilters):
-    consequence: list[str] = field(factory=list)
-
-
-@define
 class AllFilters:
-    somatic_small: SmallVariantFilters
-    germline_small: SmallVariantFilters
-    somatic_sv: StructuralVariantFilters
-    germline_sv: StructuralVariantFilters
+    somatic_small: AnnotatedVariantFilters
+    germline_small: AnnotatedVariantFilters
+    somatic_sv: AnnotatedVariantFilters
+    germline_sv: AnnotatedVariantFilters
     cnv: CopyNumberVariantFilters
     repeats: RepeatFilters
 
     @classmethod
-    def new(cls, spec: dict | None) -> AllFilters:
+    def new(cls, spec: dict | None | str) -> AllFilters:
+        data = spec
+        if isinstance(spec, str) and spec.endswith(".yaml"):
+            with open(spec, "r") as f:
+                data = yaml.safe_load(f)
+        elif isinstance(spec, str) and spec.endswith(".json"):
+            with open(spec, "r") as f:
+                data = json.load(f)
         kws = {}
-        fieldnames = (
-            "somatic_small",
-            "germline_small",
-            "somatic_sv",
-            "germline_sv",
-            "cnv",
-        )
         for f in fields(AllFilters):
             name = f.name
-            if name not in fieldnames:
-                continue
-            if spec and name in spec:
-                kws[name] = globals()[f.type](**spec[name])
+            if data and name in data:
+                kws[name] = globals()[f.type](**data[name])
             else:
                 kws[name] = globals()[f.type]()
         return cls(**kws)

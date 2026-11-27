@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from sarek_plus.report.filters import (
+    AnnotatedVariantFilters,
     CopyNumberVariantFilters,
     RepeatFilters,
-    SmallVariantFilters,
 )
 
 try:
@@ -39,7 +39,6 @@ from chula_stem.utils import (
 )
 from intervaltree import Interval, IntervalTree
 
-import sarek_plus.report.filters as rf
 from sarek_plus.callset_qc import CLINSIG_MAP, IMPACT_MAP, filter_multiallelic
 from sarek_plus.databases import TherapyDB
 from sarek_plus.mavedb import MaveDB
@@ -764,17 +763,22 @@ def vep_fmt(
     sample: str | None = None,
     mavedb: MaveDB | None = None,
     significant_hgvs: set | None = None,
-    filter: rf.SmallVariantFilters | rf.StructuralVariantFilters | None = None,
+    filter: AnnotatedVariantFilters | None = None,
 ) -> tuple:
     """Format and filter vep output into a dataframe with values ready to write
         into a reportlab table
     :param: existing_variants Accept only variants whose ids are in this list
         i.e. dbSNP, COSMIC
     """
+    filter = filter or AnnotatedVariantFilters()
     significant_hgvs = significant_hgvs or set()
-    lf: pl.LazyFrame = pl.scan_csv(
-        vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
-    ).pipe(collapse_hgvs)
+    lf: pl.LazyFrame = (
+        pl.scan_csv(
+            vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
+        )
+        .pipe(collapse_hgvs)
+        .pipe(filter.validate)
+    )
     join_cols = ["CHROM", "POS", "ALT", "REF"]
     f_lf = pl.LazyFrame = pl.scan_csv(
         format_fields,
@@ -804,8 +808,10 @@ def vep_fmt(
     else:
         f_lf = f_lf.with_columns(pl.lit(None).alias("VAF"))
 
+    join_mode = "left" if filter.allow_missing_format else "inner"
+    f_lf = filter.validate_format_fields(f_lf)
     lf = lf.join(
-        f_lf.select(join_cols + ["Alt_depth", "VAF"]), how="left", on=join_cols
+        f_lf.select(join_cols + ["Alt_depth", "VAF"]), how=join_mode, on=join_cols
     ).with_columns(
         pl.concat_str(["CHROM", "POS"], separator=":").alias("Loc"),
     )

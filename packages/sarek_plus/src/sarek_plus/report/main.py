@@ -7,7 +7,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
-import polars.selectors as cs
 import pymupdf
 from attrs import define, field, fields
 from pymupdf import Document, Page
@@ -269,7 +268,7 @@ class VariantCallingReport(ResultsReport):
         show_therapies=True,
         download_therapy_data=False,
         cnv_overlap_cutoff: float = 0.7,
-        filters: dict | None = None,
+        filters: str | dict | None = None,
     ) -> None:
         super().__init__(
             filename=filename,
