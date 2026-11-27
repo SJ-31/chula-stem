@@ -1,7 +1,11 @@
 #!/usr/bin/env ipython
 from __future__ import annotations
 
-from sarek_plus.report.filters import SmallVariantFilters
+from sarek_plus.report.filters import (
+    CopyNumberVariantFilters,
+    RepeatFilters,
+    SmallVariantFilters,
+)
 
 try:
     from icecream import ic
@@ -369,6 +373,7 @@ def msisensorpro_fmt(
     msisensor_path: Path,
     clingen_gene: Path | None = None,
     msi_reference: Path | None = None,
+    filter: RepeatFilters | None = None,
 ) -> tuple:
     wanted_cols = ["Locus"] + list(Rename.repeat.values())
     df = pl.read_csv(
@@ -376,7 +381,7 @@ def msisensorpro_fmt(
     )
     if df.is_empty():
         return tuple([empty_table(Rename.repeat.values())] * 3)
-
+    filter = filter or RepeatFilters()
     coords = Ensembl116.coords("transcript", versioned=False)
     ensembl2symbol = Ensembl116.name_mapping(
         "ensembl_transcript", "gene_name", versioned=False
@@ -458,8 +463,9 @@ def msisensorpro_fmt(
             end=pl.col("start")
             + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
         )
-        .pipe(add_loc, start_col="start", end_col="end")
         .drop("msi_idx")
+        .pipe(filter.validate)
+        .pipe(add_loc, start_col="start", end_col="end")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
         .cast(pl.String)
@@ -588,6 +594,7 @@ def classify_cnv_fmt(
     start_col: str = "start",
     end_col: str = "end",
     overlap_cutoff: float = 0.5,
+    filter: CopyNumberVariantFilters | None = None,
 ) -> tuple:
     """
     Format cnv data from ClassifyCNV for the report
@@ -609,6 +616,7 @@ def classify_cnv_fmt(
         "end_col": "End",
         "overlap_cutoff": overlap_cutoff,
     }
+    filter = filter or CopyNumberVariantFilters()
     if clingen_dosage:
         dosage_df = read_clingen(clingen_dosage, "GRCh38", "dosage").rename(rename)
         with_cg = merge_annotations(cnv_df, dosage_df, **common_args)
@@ -665,13 +673,7 @@ def classify_cnv_fmt(
             .then(rcol.list.filter(pl.element() != "NA"))
             .otherwise(rcol)
         )
-        .with_columns(
-            rcol.list.join(", "),
-            pl.col(Rename.cnv["All protein coding genes"])
-            .str.split(",")
-            .list.head(25)
-            .list.join(","),
-        )
+        .with_columns(rcol.list.join(", "))
     )
     to_merge = (
         pl.read_csv(cnv_data_merge)
@@ -686,9 +688,16 @@ def classify_cnv_fmt(
     )
     with_cn = (
         cnv_df.join(to_merge, on="Locus", how="left")
+        .pipe(filter.validate)
         .select(wanted_cols)
         .cast(pl.String)
-        .with_columns(cs.by_dtype(pl.String).str.replace("^$", "-"))
+        .with_columns(
+            cs.by_dtype(pl.String).str.replace("^$", "-"),
+            pl.col(Rename.cnv["All protein coding genes"])
+            .str.split(",")
+            .list.head(25)
+            .list.join(","),
+        )
         .fill_null("-")
         .rename({"callers": "Callers", "cn": "Estimated Copy Number"})
     ).select(Widths.cnv.keys())
@@ -753,7 +762,6 @@ def vep_fmt(
     variant_class: Literal["sv", "small"],
     format_fields: Path,
     sample: str | None = None,
-    existing_variants: list[str] | None = None,
     mavedb: MaveDB | None = None,
     significant_hgvs: set | None = None,
     filter: rf.SmallVariantFilters | rf.StructuralVariantFilters | None = None,
@@ -766,7 +774,7 @@ def vep_fmt(
     significant_hgvs = significant_hgvs or set()
     lf: pl.LazyFrame = pl.scan_csv(
         vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
-    )
+    ).pipe(collapse_hgvs)
     join_cols = ["CHROM", "POS", "ALT", "REF"]
     f_lf = pl.LazyFrame = pl.scan_csv(
         format_fields,
@@ -803,17 +811,9 @@ def vep_fmt(
     )
     if lf.collect().is_empty():
         return tuple([empty_table(rename.values())] * 3)
-    if existing_variants:
-        lf = lf.filter(
-            pl.col("Existing_variation")
-            .str.split(";")
-            .list.set_intersection(existing_variants)
-            .len()
-            >= 1
-        )
     clinsig: str = Rename.snp["CLIN_SIG"]
     wanted_cols: list = list(rename.values())
-    lf = lf.drop("Gene").pipe(collapse_hgvs).rename(rename)
+    lf = lf.drop("Gene").rename(rename)
     if variant_class != "sv" and ad_cols:
         lf = lf.with_columns(pl.col(rename["Alt_depth"]).cast(pl.Float64).round(0))
     if variant_class != "sv" and af_cols:

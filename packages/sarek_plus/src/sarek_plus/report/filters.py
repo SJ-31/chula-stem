@@ -8,6 +8,14 @@ import polars as pl
 from attrs import define, field, fields
 
 
+def split_intersect(
+    colname: str, to_intersect: set, delim: str = "&", min: int = 1
+) -> pl.Expr:
+    return (
+        pl.col(colname).str.split(delim).list.set_intersection(to_intersect).len()
+        >= min
+    )
+
 @define
 class VariantFilters:
     @classmethod
@@ -41,7 +49,28 @@ class SmallVariantFilters(VariantFilters):
 @define
 class CopyNumberVariantFilters(VariantFilters):
     n_genes_in_region: int = 1
-    consequence: list[str] = field(factory=list)
+    clinvar: set[str] = field(factory=set)
+
+    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+        exprs = [
+            pl.col("All protein coding genes").str.split(",").list.n_unique()
+            > self.n_genes_in_region
+        ]
+        if self.clinvar:
+            exprs.append(pl.col("Classification").is_in(self.clinvar))
+        return df.filter(*exprs)
+
+
+@define
+class RepeatFilters(VariantFilters):
+    gene_overlap: bool = True
+    repeat_length: int = 0
+
+    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+        exprs = [(pl.col("end") - pl.col("start")) > self.repeat_length]
+        if self.gene_overlap:
+            exprs.append(pl.col("symbol").is_not_null())
+        return df.filter(*exprs)
 
 
 @define
@@ -56,6 +85,7 @@ class AllFilters:
     somatic_sv: StructuralVariantFilters
     germline_sv: StructuralVariantFilters
     cnv: CopyNumberVariantFilters
+    repeats: RepeatFilters
 
     @classmethod
     def new(cls, spec: dict | None) -> AllFilters:

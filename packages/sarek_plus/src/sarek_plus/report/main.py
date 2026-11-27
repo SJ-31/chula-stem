@@ -338,7 +338,6 @@ class VariantCallingReport(ResultsReport):
                 kws={
                     "variant_class": "small",
                     "sample": self.tumor_sample,
-                    "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.somatic_small,
                 },
@@ -351,7 +350,6 @@ class VariantCallingReport(ResultsReport):
                 fmt_fn=fr.vep_fmt,
                 kws={
                     "variant_class": "small",
-                    "existing_variants": existing_variants,
                     "sample": self.normal_sample,
                     "format_fields": self.paths.vcf_format_germline,
                     "filter": self.filters.germline_small,
@@ -365,7 +363,6 @@ class VariantCallingReport(ResultsReport):
                 fmt_fn=fr.vep_fmt,
                 kws={
                     "variant_class": "sv",
-                    "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.somatic_sv,
                 },
@@ -378,7 +375,6 @@ class VariantCallingReport(ResultsReport):
                 fmt_fn=fr.vep_fmt,
                 kws={
                     "variant_class": "sv",
-                    "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.germline_sv,
                 },
@@ -395,6 +391,7 @@ class VariantCallingReport(ResultsReport):
                     "clingen_dosage": self.paths.clingen_dosage_sensitivity,
                     "cnv_reference": self.paths.cnv_reference,
                     "overlap_cutoff": self.cnv_overlap_cutoff,
+                    "filter": self.filters.cnv,
                 },
             ),
             VariantTable(
@@ -406,6 +403,7 @@ class VariantCallingReport(ResultsReport):
                 kws={
                     "msi_reference": self.paths.msi_reference,
                     "clingen_gene": self.paths.clingen_gene,
+                    "filter": self.filters.repeats,
                 },
             ),
         ]
