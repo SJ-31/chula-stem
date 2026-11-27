@@ -391,17 +391,13 @@ def msisensorpro_fmt(
     df = (
         df.join_where(
             coords,
+            pl.col("chromosome") == pl.col("chr"),
             pl.col("location") <= pl.col("end"),
             pl.col("location") >= pl.col("start"),
             how="left",
         )
         .unique(["location", "symbol"])
         .drop("start", "end")
-        .rename({"location": "start"})
-        .with_columns(
-            end=pl.col("start")
-            + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
-        )
         .with_row_index("msi_idx")
     )
 
@@ -428,11 +424,14 @@ def msisensorpro_fmt(
         with_cg = pl.DataFrame()
 
     if msi_reference is not None:
-        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."]).rename(
-            {"chr": "chromosome"}
-        )
+        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."])
         with_ref = (
-            merge_annotations(df, msi_ref, chr_col="chromosome")
+            df.join_where(
+                msi_ref,
+                pl.col("chromosome") == pl.col("chr"),
+                pl.col("location") <= pl.col("end"),
+                pl.col("location") >= pl.col("start"),
+            )
             .with_columns(
                 pl.when(pl.col("accession").is_not_null())
                 .then(pl.col("source") + ":" + pl.col("accession"))
@@ -454,7 +453,12 @@ def msisensorpro_fmt(
         df = with_cg
 
     df = (
-        add_loc(df, start_col="start", end_col="end")
+        df.rename({"location": "start"})
+        .with_columns(
+            end=pl.col("start")
+            + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
+        )
+        .pipe(add_loc, start_col="start", end_col="end")
         .drop("msi_idx")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
