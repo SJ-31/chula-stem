@@ -463,7 +463,7 @@ def msisensorpro_fmt(
             + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
         )
         .drop("msi_idx")
-        .pipe(filter.validate)
+        .pipe(filter.apply, context="Microsatellites")
         .pipe(add_loc, start_col="start", end_col="end")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
@@ -687,11 +687,11 @@ def classify_cnv_fmt(
     )
     with_cn = (
         cnv_df.join(to_merge, on="Locus", how="left")
-        .pipe(filter.validate)
+        .pipe(filter.apply, context="CNVs")
         .select(wanted_cols)
         .cast(pl.String)
+        .with_columns(cs.by_dtype(pl.String).str.replace("^$", "-"))
         .with_columns(
-            cs.by_dtype(pl.String).str.replace("^$", "-"),
             pl.col(Rename.cnv["All protein coding genes"])
             .str.split(",")
             .list.head(25)
@@ -777,7 +777,7 @@ def vep_fmt(
             vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
         )
         .pipe(collapse_hgvs)
-        .pipe(filter.validate)
+        .pipe(filter.apply, context=f"VEP {variant_class} variants")
     )
     join_cols = ["CHROM", "POS", "ALT", "REF"]
     f_lf = pl.LazyFrame = pl.scan_csv(
@@ -809,7 +809,7 @@ def vep_fmt(
         f_lf = f_lf.with_columns(pl.lit(None).alias("VAF"))
 
     join_mode = "left" if filter.allow_missing_format else "inner"
-    f_lf = filter.validate_format_fields(f_lf)
+    f_lf = filter.apply_format_fields(f_lf)
     lf = lf.join(
         f_lf.select(join_cols + ["Alt_depth", "VAF"]), how=join_mode, on=join_cols
     ).with_columns(
@@ -857,7 +857,6 @@ def vep_fmt(
         relevant_mask = df[clinsig].str.contains("pathogenic") | df["HGVS"].is_in(
             significant_hgvs
         )
-        df = filter.validate(df) if filter else df
         relevant = df.filter(relevant_mask)
         nonrelevant = df.filter(~relevant_mask)
         # if variant_class != "sv":

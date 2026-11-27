@@ -27,9 +27,23 @@ class VariantFilters:
     def new(cls, spec: dict) -> VariantFilters:
         pass
 
-    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
-        print("WARNING: validate not implemented")
-        return df
+    def _apply(self, df: pl.DataFrame | pl.LazyFrame):
+        raise NotImplementedError()
+
+    def apply(
+        self, df: pl.DataFrame | pl.LazyFrame, context: str = ""
+    ) -> pl.DataFrame | pl.LazyFrame:
+        num_before = df.height if isinstance(df, pl.DataFrame) else df.collect().height
+        context = f" ({context})" if context else ""
+        print(f"INFO: {num_before} before filtering{context}")
+        filtered = self._apply(df)
+        num_after = (
+            filtered.height
+            if isinstance(filtered, pl.DataFrame)
+            else filtered.collect().height
+        )
+        print(f"INFO: {num_after} after filtering{context}")
+        return filtered
 
 
 @define
@@ -52,7 +66,7 @@ class AnnotatedVariantFilters(VariantFilters):
     hgvs: set[str] = field(factory=set)
     min_callers: int = 1
 
-    def validate_format_fields(
+    def apply_format_fields(
         self, df: pl.LazyFrame | pl.DataFrame
     ) -> pl.LazyFrame | pl.DataFrame:
         exprs = []
@@ -66,7 +80,7 @@ class AnnotatedVariantFilters(VariantFilters):
                 exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
         return df.filter(*exprs)
 
-    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+    def _apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         cols = (
             df.columns if isinstance(df, pl.DataFrame) else df.collect_schema().names()
         )
@@ -95,14 +109,15 @@ class CopyNumberVariantFilters(VariantFilters):
     n_genes_in_region: int = 1
     clinvar: set[str] = field(factory=set)
 
-    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+    def _apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         exprs = [
             pl.col("Genes in Region").str.split(",").list.n_unique()
             > self.n_genes_in_region
         ]
         if self.clinvar:
             exprs.append(pl.col("Classification").is_in(self.clinvar))
-        return df.filter(*exprs)
+        filtered = df.filter(*exprs)
+        return filtered
 
 
 @define
@@ -110,11 +125,12 @@ class RepeatFilters(VariantFilters):
     gene_overlap: bool = True
     repeat_length: int = 0
 
-    def validate(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
+    def _apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         exprs = [(pl.col("end") - pl.col("start")) > self.repeat_length]
         if self.gene_overlap:
             exprs.append(pl.col("symbol").is_not_null())
-        return df.filter(*exprs)
+        filtered = df.filter(*exprs)
+        return filtered
 
 
 @define
