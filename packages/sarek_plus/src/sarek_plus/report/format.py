@@ -1,6 +1,8 @@
 #!/usr/bin/env ipython
 from __future__ import annotations
 
+from sarek_plus.report.filters import SmallVariantFilters
+
 try:
     from icecream import ic
 
@@ -33,6 +35,7 @@ from chula_stem.utils import (
 )
 from intervaltree import Interval, IntervalTree
 
+import sarek_plus.report.filters as rf
 from sarek_plus.callset_qc import CLINSIG_MAP, IMPACT_MAP, filter_multiallelic
 from sarek_plus.databases import TherapyDB
 from sarek_plus.mavedb import MaveDB
@@ -749,6 +752,7 @@ def vep_fmt(
     existing_variants: list[str] | None = None,
     mavedb: MaveDB | None = None,
     significant_hgvs: set | None = None,
+    filter: rf.SmallVariantFilters | rf.StructuralVariantFilters | None = None,
 ) -> tuple:
     """Format and filter vep output into a dataframe with values ready to write
         into a reportlab table
@@ -843,6 +847,7 @@ def vep_fmt(
         relevant_mask = df[clinsig].str.contains("pathogenic") | df["HGVS"].is_in(
             significant_hgvs
         )
+        df = filter.validate(df) if filter else df
         relevant = df.filter(relevant_mask)
         nonrelevant = df.filter(~relevant_mask)
         # if variant_class != "sv":

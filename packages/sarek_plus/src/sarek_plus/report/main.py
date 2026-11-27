@@ -33,6 +33,7 @@ from sarek_plus.report import (
     add_pstyles,
     draw_paragraph,
 )
+from sarek_plus.report.filters import AllFilters
 from sarek_plus.report.spec import (
     AVAILABLE_WIDTH,
     BOLD_FONT,
@@ -268,6 +269,7 @@ class VariantCallingReport(ResultsReport):
         show_therapies=True,
         download_therapy_data=False,
         cnv_overlap_cutoff: float = 0.7,
+        filters: dict | None = None,
     ) -> None:
         super().__init__(
             filename=filename,
@@ -281,6 +283,7 @@ class VariantCallingReport(ResultsReport):
         self.normal_sample = normal_sample
         self.paths: InPaths = InPaths.new(paths)
         self.cnv_overlap_cutoff: float = cnv_overlap_cutoff
+        self.filters: AllFilters = AllFilters.new(filters)
         self.spec: dict = {
             "right_margin": 2 * cm,
             "left_margin": 2 * cm,
@@ -337,6 +340,7 @@ class VariantCallingReport(ResultsReport):
                     "sample": self.tumor_sample,
                     "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
+                    "filter": self.filters.somatic_small,
                 },
             ),
             VariantTable(
@@ -350,6 +354,7 @@ class VariantCallingReport(ResultsReport):
                     "existing_variants": existing_variants,
                     "sample": self.normal_sample,
                     "format_fields": self.paths.vcf_format_germline,
+                    "filter": self.filters.germline_small,
                 },
             ),
             VariantTable(
@@ -362,6 +367,7 @@ class VariantCallingReport(ResultsReport):
                     "variant_class": "sv",
                     "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
+                    "filter": self.filters.somatic_sv,
                 },
             ),
             VariantTable(
@@ -374,6 +380,7 @@ class VariantCallingReport(ResultsReport):
                     "variant_class": "sv",
                     "existing_variants": existing_variants,
                     "format_fields": self.paths.vcf_format_somatic,
+                    "filter": self.filters.germline_sv,
                 },
             ),
             VariantTable(
