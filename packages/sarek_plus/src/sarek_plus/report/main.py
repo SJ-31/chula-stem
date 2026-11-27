@@ -165,14 +165,10 @@ class InPaths:
 def read_purity(paths: InPaths) -> list:
     tmp = {"caller": [], "purity": [], "ploidy": []}
     if paths.ascat_purity_ploidy:
-        df = (
-            pl.read_csv(paths.ascat_purity_ploidy, separator="\t")
-            .with_columns(cs.by_dtype(pl.Float64).round(2))
-            .cast(pl.String)
-        )
+        df = pl.read_csv(paths.ascat_purity_ploidy, separator="\t")
         tmp["caller"].append("ascat")
-        tmp["purity"].append(df["AberrantCellFraction"][0])
-        tmp["ploidy"].append(df["Ploidy"][0])
+        tmp["purity"].append(str(round(float(df["AberrantCellFraction"][0]), 2)))
+        tmp["ploidy"].append(str(round(float(df["Ploidy"][0]), 2)))
     if paths.freec_purity_ploidy:
         df = pl.read_csv(
             paths.freec_purity_ploidy,
@@ -182,18 +178,15 @@ def read_purity(paths: InPaths) -> list:
         )
         vals = dict(zip(df["var"], df["val"]))
         tmp["caller"].append("freec")
-        tmp["ploidy"].append(round(vals["Output_Ploidy"], 2))
+        ploidy = vals["Output_Ploidy"]
+        tmp["ploidy"].append(str(round(float(ploidy), 2)))
         purity = vals["Sample_Purity"]
-        tmp["purity"].append(round(purity, 2) if purity != 1 else "-")
+        tmp["purity"].append(str(round(float(purity), 2)) if purity != "1" else "-")
     if paths.purecn_purity_ploidy:
-        df = (
-            pl.read_csv(paths.purecn_purity_ploidy)
-            .with_columns(cs.by_dtype(pl.Float64).round(2))
-            .cast(pl.String)
-        )
+        df = pl.read_csv(paths.purecn_purity_ploidy)
         tmp["caller"].append("purecn")
-        tmp["purity"].append(df["Purity"][0])
-        tmp["ploidy"].append(df["Ploidy"][0])
+        tmp["purity"].append(str(round(float(df["Purity"][0]), 2)))
+        tmp["ploidy"].append(str(round(float(df["Ploidy"][0]), 2)))
     data = pl.DataFrame(tmp)
     if data.is_empty():
         return []
