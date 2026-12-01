@@ -37,6 +37,7 @@ workflow PURECN_COMPLETE {
             genome,
             baits,
             mappability,
+            genome_build,
             purecn_path
         )
         bait_intervals = baits_proc.map { v -> v.baits }

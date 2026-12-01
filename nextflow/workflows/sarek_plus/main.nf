@@ -33,10 +33,15 @@ params {
     panel_of_normals: Path?
     baits: Path?
     save_references: Boolean = true
-    mappability: String?
+        
     msisensorpro_scan: String?
     purecn_bait_intervals: Path?
     purecn_mapping_bias: Path?
+    purecn_mappability: String?
+    // The GEM mappability file used by Control-FREEC
+    // cannot be read by PureCN. Use the files listed in
+    // the vignette
+    purecn_path: String?
     purecn_normaldb: Path?
     snp_blacklist: Path?
     clingen_dosage: String?
@@ -44,7 +49,6 @@ params {
     clinvar: String?
     dbvar_somatic_sv: String?
     gnomad_cnv: String?
-    purecn_path: String?
     // Report parameters
     show_therapies: Boolean = true
     report_title: String = "TITLE PLACEHOLDER"
@@ -209,11 +213,11 @@ workflow {
     if ("purecn" in tools) {
         // ** PureCN
         checkValidFile(params.genome, "Genome FASTA required by purecn")
-        checkValidFile(params.mappability, "Mappability file required by purecn")
+        checkValidFile(params.purecn_mappability, "Mappability file required by purecn")
         checkValidFile(params.purecn_path, "Path to PureCN scripts must be provided")
 
         genome = file(params.genome)
-        mappability = file(params.mappability)
+        purecn_mappability = file(params.purecn_mappability)
 
         to_purecn = tool_outs
             .map { row ->
@@ -239,15 +243,13 @@ workflow {
                 },
                 by: "id"
             )
-        // TODO: check if the GEM mappability file used by Control-FREEC
-        // also works with PureCN
 
         purecn_complete = PURECN_COMPLETE(
             to_purecn,
             params.panel_of_normals?.toUriString(),
             genome,
             params.baits,
-            mappability,
+            purecn_mappability,
             params.purecn_bait_intervals,
             params.purecn_mapping_bias,
             params.purecn_normaldb,

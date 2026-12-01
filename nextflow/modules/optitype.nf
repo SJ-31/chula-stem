@@ -1,5 +1,8 @@
 nextflow.enable.types = true
 
+// [2026-11-24 Tue] Installed with
+// pixi global install optitype==1.5.0 -c conda-forge -c bioconda --with pyomo --with pysam
+
 process OPTITYPE {
     input:
     record(

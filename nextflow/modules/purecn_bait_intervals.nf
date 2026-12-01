@@ -5,6 +5,7 @@ process PURECN_BAIT_INTERVALS {
     genome: Path
     baits: Path
     mappability: Path
+    genome_build: String
     purecn_path: String
 
     output:
@@ -26,7 +27,7 @@ process PURECN_BAIT_INTERVALS {
     ${args} \\
     --in-file "${baits}" \\
     --fasta "${genome}" \\
-    --genome ${params.genome_build} \\
+    --genome ${genome_build} \\
     --out-file "${o1}" \\
     --export "${o2}" \\
     --mappability "${mappability}"
