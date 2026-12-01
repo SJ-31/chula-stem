@@ -61,8 +61,6 @@ params {
 //      1. Properly link to the PubChemID for chembl data
 //          and also use the common name or whatever
 //      2. Use numbered links for OpenTargets data sources
-// TODO: use 'topics' to extract versions as well as logs
-// https://docs.seqera.io/nextflow/tutorials/topic-channels/
 // TODO: integrate Mave data with the report
 
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
@@ -227,8 +225,8 @@ workflow {
                 preprocessed.filter { v -> v.status == 0 }.map { v ->
                     record(
                         id: v.id,
-                        normal_bam: v.recal,
-                        normal_bam_index: v.recal_index,
+                        normal_bam: file(v.recal),
+                        normal_bam_index: file(v.recal_index),
                     )
                 },
                 by: "id"
@@ -237,8 +235,8 @@ workflow {
                 preprocessed.filter { v -> v.status == 1 }.map { v ->
                     record(
                         id: v.id,
-                        tumor_bam: v.recal,
-                        tumor_bam_index: v.recal_index,
+                        tumor_bam: file(v.recal),
+                        tumor_bam_index: file(v.recal_index),
                     )
                 },
                 by: "id"
@@ -441,13 +439,15 @@ workflow {
 
     publish:
     // * Publish
-
-    // TODO: also publish the downloaded references, conditionally
-    // if parameter save_references is true
     // TODO: can save some other stuff as an index from the report channel
     optitype = optitype
     // to_index = to_report
     report = report
+    clinvar = clinvar
+    dbvar_somatic_sv = dbvar_somatic_sv
+    gnomad_cnv = gnomad_cnv
+    msi_ref = msi_ref
+    cnv_ref = cnv_ref
     format_fields = format_fields
     vep_tsvs = vep_tsvs
     sarek_out = sarek_out
@@ -503,5 +503,31 @@ output {
     }
     format_fields {
         path { v -> v.tsv >> "format_fields/${v.id}/${v.tsv.name}" }
+    }
+    // * Optionally save references
+    clinvar {
+        path {
+            v -> (params.save_references ? "reference/${v.name}" : null)
+        }
+    }
+    dbvar_somatic_sv {
+        path {
+            v -> (params.save_references ? "reference/${v.name}" : null)
+        }
+    }
+    gnomad_cnv {
+        path {
+            v -> (params.save_references ? "reference/${v.name}" : null)
+        }
+    }
+    msi_ref {
+        path {
+            v -> (params.save_references ? "reference/${v.name}" : null)
+        }
+    }
+    cnv_ref {
+        path {
+            v -> (params.save_references ? "reference/${v.name}" : null)
+        }
     }
 }
