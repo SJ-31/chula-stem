@@ -14,7 +14,7 @@ process PURECN_NORMALDB {
         mapping_bias: file(mapping_bias),
         mapping_bias_hq: file(mapping_bias_hq),
         png: file(png),
-        low_cov: low_cov,
+        low_cov: file(low_cov),
     )
 
     topic:

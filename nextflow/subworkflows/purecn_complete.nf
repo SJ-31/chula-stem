@@ -29,6 +29,7 @@ workflow PURECN_COMPLETE {
     default_ploidy: String
     default_purity: String
     genome_build: String
+    purecn_path: String
 
     main:
     if (!purecn_bait_intervals) {
@@ -36,6 +37,7 @@ workflow PURECN_COMPLETE {
             genome,
             baits,
             mappability,
+            purecn_path
         )
         bait_intervals = baits_proc.map { v -> v.baits }
     }
@@ -51,13 +53,17 @@ workflow PURECN_COMPLETE {
 
 
     if (!purecn_normaldb && !purecn_mapping_bias) {
-        to_normaldb = COVERAGE_NORMAL(normal_bam, bait_intervals, false)
+        to_normaldb = COVERAGE_NORMAL(normal_bam,
+                                      bait_intervals,
+                                      false,
+                                      purecn_path)
             .map { val -> val.loess }
             .collect()
 
         db_ch = PURECN_NORMALDB(to_normaldb,
                                 panel_of_normals,
-                                genome_build)
+                                genome_build,
+                                purecn_path)
         normaldb = db_ch.map { v -> v.db }
         mapping_bias = db_ch.map { v -> v.mapping_bias }
     }
@@ -65,7 +71,7 @@ workflow PURECN_COMPLETE {
         normaldb = channel.value(purecn_normaldb)
         mapping_bias = channel.value(purecn_mapping_bias)
     }
-    coverage_tumor = COVERAGE_TUMOR(tumor_bam, bait_intervals, false)
+    coverage_tumor = COVERAGE_TUMOR(tumor_bam, bait_intervals, false, purecn_path)
 
     to_call = coverage_tumor
         .map { v -> record(id: v.id, coverage: v.coverage) }
@@ -82,6 +88,8 @@ workflow PURECN_COMPLETE {
         snp_blacklist,
         default_purity,
         default_ploidy,
+        genome_build,
+        purecn_path
     )
 
     emit:

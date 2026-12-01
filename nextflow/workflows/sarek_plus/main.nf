@@ -44,12 +44,14 @@ params {
     clinvar: String?
     dbvar_somatic_sv: String?
     gnomad_cnv: String?
+    purecn_path: String?
     // Report parameters
     show_therapies: Boolean = true
     report_title: String = "TITLE PLACEHOLDER"
     report_disclaimer: String = "DISCLAIMER PLACEHOLDER"
     report_front_page_note: String = "FRONT PAGE NOTE PLACEHOLDER"
     report_details_page: String = "DETAILS PLACEHOLDER"
+    filters: Map = [vrs: 10, vaf: 0.5, ncallers: 2]
 }
 // TODO: Some report formatting stuff you need to work on
 //      1. Properly link to the PubChemID for chembl data
@@ -160,8 +162,6 @@ workflow {
     clingen_dosage = params.clingen_dosage ? channel.value(file(params.clingen_dosage)) : GET_CLINGEN_DOSAGE_SENSITIVITY()
     clingen_gene = params.clingen_gene ? channel.value(file(params.clingen_gene)) : GET_CLINGEN_GENE_DISEASE_VALIDITY()
 
-    // TODO: use clingen_gene for MSIsensorpro
-
     to_vep_tsv = tool_outs
         .filter { v -> v.vcf_to_extract }
         .map { v ->
@@ -210,8 +210,10 @@ workflow {
         // ** PureCN
         checkValidFile(params.genome, "Genome FASTA required by purecn")
         checkValidFile(params.mappability, "Mappability file required by purecn")
+        checkValidFile(params.purecn_path, "Path to PureCN scripts must be provided")
 
         genome = file(params.genome)
+        mappability = file(params.mappability)
 
         to_purecn = tool_outs
             .map { row ->
@@ -240,23 +242,29 @@ workflow {
         // TODO: check if the GEM mappability file used by Control-FREEC
         // also works with PureCN
 
-        // purecn_complete = PURECN_COMPLETE(
-        //     to_purecn,
-        //     params.panel_of_normals.toUriString(),
-        //     params.genome,
-        //     params.baits,
-        //     params.mappability,
-        //     params.purecn_bait_intervals,
-        //     params.purecn_mapping_bias,
-        //     params.purecn_normaldb,
-        //     params.snp_blacklist,
-        //     params.defaults.purity,
-        //     params.defaults.ploidy,
-        //     "hg38"
-        // )
+        purecn_complete = PURECN_COMPLETE(
+            to_purecn,
+            params.panel_of_normals?.toUriString(),
+            genome,
+            params.baits,
+            mappability,
+            params.purecn_bait_intervals,
+            params.purecn_mapping_bias,
+            params.purecn_normaldb,
+            params.snp_blacklist,
+            params.defaults.purity,
+            params.defaults.ploidy,
+            "hg38",
+            params.purecn_path,
+        )
+        purecn_call = purecn_complete.call
+        purecn_bait_intervals = purecn_complete.bait_intervals
+        purecn_coverage = purecn_complete.coverage
     }
     else {
-        purecn_complete = channel.empty()
+        purecn_call = channel.empty()
+        purecn_bait_intervals = channel.value(null)
+        purecn_coverage = channel.empty()
     }
     if ("optitype" in tools) {
         // ** Optitype
@@ -318,8 +326,8 @@ workflow {
         if (!params.msisensorpro_scan) {
             checkValidFile(params.genome, "Genome FASTA is required if no scan file for msisensorpro is provided")
         }
-        
-        msisensorpro_scan = params.msisensorpro_scan ? channel.value(file(params.msisensorpro_scan)) : MSISENSORPRO_SCAN(params.genome) 
+
+        msisensorpro_scan = params.msisensorpro_scan ? channel.value(file(params.msisensorpro_scan)) : MSISENSORPRO_SCAN(params.genome)
         to_msisensorpro = preprocessed
             .filter { v -> v.status == 1 }
             .map { v ->
@@ -341,7 +349,7 @@ workflow {
                 remainder: true,
             )
         msisensorpro = MSISENSORPRO(to_msisensorpro, msisensorpro_scan, "exome")
-        to_report_msisensorpro = msisensorpro.map{ v -> record(id: v.id, msisensorpro: v.unstable) }
+        to_report_msisensorpro = msisensorpro.map { v -> record(id: v.id, msisensorpro: v.unstable) }
     }
     else {
         msisensorpro = channel.empty()
@@ -426,6 +434,7 @@ workflow {
         params.report_disclaimer,
         params.report_front_page_note,
         params.report_details_page,
+        params.filters,
     )
 
     publish:

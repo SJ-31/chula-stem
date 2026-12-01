@@ -13,6 +13,7 @@ process PURECN_CALL {
     snp_blacklist: Path
     default_purity: String
     default_ploidy: String
+    genome_build: String
     purecn_path: String
 
     output:
@@ -52,7 +53,7 @@ process PURECN_CALL {
         --vcf "${mutect2_vcf}" \\
         --normaldb "${normaldb}" \\
         --intervals "${bait_intervals}" \\
-        --genome ${params.genome_build}
+        --genome ${genome_build}
 
     mkdir _tmp
     mv ${id}* _tmp
