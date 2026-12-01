@@ -9,6 +9,7 @@ process PURECN_COVERAGE {
     )
     bait_intervals: Path
     normalize_only: Boolean
+    purecn_path: String
 
     output:
     // PureCN supports using third-party tools for coverage calculation. If `normalize_only` is true, then the precomputed coverage files are GC-normalized
@@ -28,7 +29,7 @@ process PURECN_COVERAGE {
     args = task.ext.args ?: ""
 
     """
-    Rscript \$PURECN/Coverage.R \\
+    Rscript ${purecn_path}/Coverage.R \\
         ${args} \\
         --out-dir . \\
         ${sample_flag} ${bam_or_cov} \\

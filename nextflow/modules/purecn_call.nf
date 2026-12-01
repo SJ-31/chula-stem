@@ -13,6 +13,7 @@ process PURECN_CALL {
     snp_blacklist: Path
     default_purity: String
     default_ploidy: String
+    purecn_path: String
 
     output:
     record(
@@ -41,7 +42,7 @@ process PURECN_CALL {
     """
     args = task.ext.args ?: ""
     """
-    Rscript \$PURECN/PureCN.R \\
+    Rscript ${purecn_path}/PureCN.R \\
         ${args} \\
         ${mb_flag} \\
         ${blacklist_flag} \\

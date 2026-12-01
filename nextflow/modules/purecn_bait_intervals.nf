@@ -5,6 +5,7 @@ process PURECN_BAIT_INTERVALS {
     genome: Path
     baits: Path
     mappability: Path
+    purecn_path: String
 
     output:
     record(
@@ -21,7 +22,7 @@ process PURECN_BAIT_INTERVALS {
     o2 = "baits_optimized.bed"
     args = task.ext.args ?: ""
     """
-    Rscript \$PURECN/IntervalFile.R \\
+    Rscript ${purecn_path}/IntervalFile.R \\
     ${args} \\
     --in-file "${baits}" \\
     --fasta "${genome}" \\

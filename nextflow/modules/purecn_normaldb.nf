@@ -1,12 +1,12 @@
 nextflow.enable.types = true
 
 process PURECN_NORMALDB {
-    ext version: "2.16.1"
 
     input:
     normals: Bag<Path>
     pon: String
     genome_build: String
+    purecn_path: String
 
     output:
     record(
@@ -33,7 +33,7 @@ process PURECN_NORMALDB {
     """
     ls *coverage*.txt.gz > files.list
 
-    Rscript \$PURECN/NormalDB.R \\
+    Rscript ${purecn_path}/NormalDB.R \\
         ${args} \\
         --out-dir . \\
         --coverage-files files.list \\
