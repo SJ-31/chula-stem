@@ -21,6 +21,7 @@ process OPTITYPE {
 
     topic:
     record(id: id, process: "optitype", file: file("optitype.log")) >> "logs"
+    tuple("optitype", eval("optitype --version | sed 's/optitype, version //'")) >> "versions"    
 
     script:
     prefix = "${id}-optitype"

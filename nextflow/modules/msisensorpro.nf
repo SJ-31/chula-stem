@@ -31,6 +31,7 @@ process MSISENSORPRO {
     
     topic:
     record(id: id, process: "msisensorpro", file: file("msisensorpro.log")) >> "logs"
+    tuple("msisensorpro", eval("script -q -c 'msisensor-pro --version' | grep Version | sed 's/Version: //'")) >> "versions"
 
     script:
     prefix = "${id}-MSIsensor-pro"

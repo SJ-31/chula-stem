@@ -23,6 +23,7 @@ process SIGPROFILERASSIGNMENT {
 
     topic:
     record(id: id, process: "sigprofilerassignment", file: file("sigprofilerassignment.log")) >> "logs"
+    tuple("sigprofilerassignment", eval("pip show SigProfilerAssignment | grep Version | sed 's/Version: //'")) >> "versions"
 
     script:
     //

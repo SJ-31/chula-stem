@@ -21,6 +21,7 @@ process PURECN_COVERAGE {
 
     topic:
     record(id: id, process: "purecn_coverage", file: "purecn_coverage.log") >> "logs"
+    tuple("PureCN", eval("Rscript -e \"message(installed.packages()['PureCN', 'Version'])\"")) >> "versions"    
 
     script:
     o1 = "${id}-coverage_loess.txt.gz"

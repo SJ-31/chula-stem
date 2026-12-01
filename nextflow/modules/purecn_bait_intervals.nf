@@ -16,6 +16,7 @@ process PURECN_BAIT_INTERVALS {
 
     topic:
     record(process: "purecn_bait_intervals", file: file("purecn_bait_intervals.log")) >> "logs"
+    tuple("PureCN", eval("Rscript -e \"message(installed.packages()['PureCN', 'Version'])\"")) >> "versions"    
 
     script:
     //

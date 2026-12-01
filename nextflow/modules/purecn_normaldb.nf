@@ -19,6 +19,7 @@ process PURECN_NORMALDB {
 
     topic:
     record(process: "purecn_normaldb", file: file("purecn_normaldb.log")) >> "logs"
+    tuple("PureCN", eval("Rscript -e \"message(installed.packages()['PureCN', 'Version'])\"")) >> "versions"    
 
     script:
     output = "normalDB_${genome_build}.rds"

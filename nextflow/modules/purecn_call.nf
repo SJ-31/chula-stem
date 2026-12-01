@@ -26,6 +26,7 @@ process PURECN_CALL {
 
     topic:
     record(id: id, process: "purecn_call", file: file("purecn_call.log")) >> "logs"
+    tuple("PureCN", eval("Rscript -e \"message(installed.packages()['PureCN', 'Version'])\"")) >> "versions"    
 
     script:
     //
