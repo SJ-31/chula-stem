@@ -306,7 +306,6 @@ class VariantCallingReport(ResultsReport):
                 "is_list_separator": ",",
                 "column": "All protein coding genes",
             },
-            {"file": self.paths.msisensorpro, "column": "gene_name"},
         ]
         if self.show_therapies:
             gene_list = fr.get_genes(gene_spec)

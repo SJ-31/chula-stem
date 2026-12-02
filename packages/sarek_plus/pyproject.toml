@@ -7,6 +7,7 @@ dependencies = [
   "reportlab",
   "pyhere",
   "duckdb",
+  "pyyaml",
   "pymupdf",
   "pyarrow",
   "polars",

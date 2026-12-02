@@ -4,7 +4,7 @@ process PURECN_NORMALDB {
 
     input:
     normals: Bag<Path>
-    pon: String
+    pon: String?
     genome_build: String
     purecn_path: String
 

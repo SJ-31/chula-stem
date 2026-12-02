@@ -33,7 +33,7 @@ params {
     panel_of_normals: Path?
     baits: Path?
     save_references: Boolean = true
-        
+
     msisensorpro_scan: String?
     purecn_bait_intervals: Path?
     purecn_mapping_bias: Path?
