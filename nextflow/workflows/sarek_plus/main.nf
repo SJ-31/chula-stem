@@ -507,27 +507,23 @@ output {
     // * Optionally save references
     clinvar {
         path {
-            v -> (params.save_references ? "reference/${v.name}" : null)
+            (params.save_references ? "reference" : null)
         }
     }
     dbvar_somatic_sv {
-        path {
-            v -> (params.save_references ? "reference/${v.name}" : null)
-        }
+        path { (params.save_references ? "reference" : null) }
     }
     gnomad_cnv {
-        path {
-            v -> (params.save_references ? "reference/${v.name}" : null)
-        }
+        path { (params.save_references ? "reference" : null) }
     }
     msi_ref {
         path {
-            v -> (params.save_references ? "reference/${v.name}" : null)
+            (params.save_references ? "reference" : null)
         }
     }
     cnv_ref {
         path {
-            v -> (params.save_references ? "reference/${v.name}" : null)
+            (params.save_references ? "reference" : null)
         }
     }
 }
