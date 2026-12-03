@@ -1014,7 +1014,7 @@ def therapy_fmt(
     wanted_cols: tuple = TherapyDB.shared_cols + ("type",)
     final_cols = (
         "Therapy",
-        "PubChemId",
+        "DrugID",
         "Evidence category",
         "Evidence in sample",
         "Relevant cancers",
@@ -1060,15 +1060,17 @@ def therapy_fmt(
                 pl.col(["gene", "disease", "type", "source", "db"]).list.join(", "),
                 pl.col("therapies")
                 .str.split(":")
-                .list.to_struct(fields=["therapies", "PubChemId"]),
+                .list.to_struct(fields=["therapies", "DrugID"]),
             )
             .unnest("therapies")
             .filter(pl.col("therapies").str.contains("[A-Za-z]+"))
             .with_columns(
-                pl.col("PubChemId")
+                pl.col("DrugID")
                 .map_elements(
                     lambda x: (
                         add_link(x, f"{URL.pubchem}/{x}", underline="yes")
+                        if x != "NA" and not x.startswith("CHEMBL")
+                        else add_link(x, f"{URL.chembl}/{x}", underline="yes")
                         if x != "NA"
                         else x
                     ),

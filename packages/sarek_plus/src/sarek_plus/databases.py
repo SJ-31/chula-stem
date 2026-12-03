@@ -578,20 +578,28 @@ class OpenTargets(TherapyDB):
         target_filtered: pl.DataFrame = target.filter(
             "targetId IN (SELECT ensembl FROM keep)"
         ).pl()
+        chembl: pl.DataFrame = (
+            pl.read_parquet(res.files("sarek_plus") / "chembl37_ids2names.parquet")
+            .with_columns(pl.coalesce(["PREF_NAME", "SYNONYMS"]).alias("name"))
+            .select("CHEMBL_ID", "name")
+            .unique()
+            .filter(pl.col("name").is_not_null())
+        )
+        chembl_map = dict(zip(chembl["CHEMBL_ID"], chembl["name"]))
         target_filtered = (
             target_filtered.join(keep, left_on="targetId", right_on="ensembl")
-            .rename(
-                {
-                    "drugId": "therapies",  # TODO: remove this when you can map chembl IDs to names
-                    # [2026-10-27 Tue] See https://github.com/cthoyt/chembl-downloader
-                    # which you already downloaded
-                }
-            )
+            .rename({"drugId": "therapies"})
             .with_columns(
+                name=pl.col("therapies").replace(chembl_map),
                 db_link="https://platform.opentargets.org/target/" + pl.col("targetId"),
                 db=pl.lit("Open Targets"),
             )
             .pipe(self.filter_format_diseases)
+            .with_columns(
+                therapies=pl.when(pl.col("name").str.starts_with("CHEMBL"))
+                .then(pl.col("name"))
+                .otherwise(pl.col("name") + ":" + pl.col("therapies"))
+            )
         )
         if target_filtered.is_empty():
             return pl.DataFrame()

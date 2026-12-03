@@ -90,6 +90,7 @@ AVAILABLE_WIDTH = A4[0] - 4 * cm
 class URL:
     dbvar = "https://www.ncbi.nlm.nih.gov/dbvar/variants"
     pubchem = "https://pubchem.ncbi.nlm.nih.gov/compound"
+    chembl = "https://www.ebi.ac.uk/chembl/explore/compound"
 
 
 @dataclass
@@ -139,7 +140,7 @@ class Widths:
     }
     therapy = {
         "Therapy": AVAILABLE_WIDTH * 0.19,
-        "PubChemId": AVAILABLE_WIDTH * 0.1,
+        "DrugID": AVAILABLE_WIDTH * 0.1,
         "Evidence category": AVAILABLE_WIDTH * 0.16,
         "Evidence in sample": AVAILABLE_WIDTH * 0.15,
         "Relevant cancers": AVAILABLE_WIDTH * 0.2,
@@ -174,7 +175,7 @@ class Rename:
     }
     therapy = {
         "therapies": "Therapy",
-        "PubChemId": "PubChemId",
+        "DrugID": "DrugID",
         "type": "Evidence category",
         "gene": "Evidence in sample",
         "disease": "Relevant cancers",
