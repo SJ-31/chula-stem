@@ -5,7 +5,8 @@ process PURECN_COVERAGE {
     record(
         id: String,
         bam_or_cov: Path,
-        index: Path
+        index: Path,
+        prefix: String
     )
     bait_intervals: Path
     normalize_only: Boolean
@@ -24,8 +25,8 @@ process PURECN_COVERAGE {
     tuple("PureCN", eval("Rscript -e \"message(installed.packages()['PureCN', 'Version'])\"")) >> "versions"    
 
     script:
-    o1 = "${id}-coverage_loess.txt.gz"
-    o2 = "${id}-coverage.txt.gz"
+    o1 = "${prefix}${id}-coverage_loess.txt.gz"
+    o2 = "${prefix}${id}-coverage.txt.gz"
     sample_flag = normalize_only ? " --coverage " : " --bam "
     args = task.ext.args ?: ""
 

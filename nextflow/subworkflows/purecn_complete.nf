@@ -47,10 +47,14 @@ workflow PURECN_COMPLETE {
     }
     tumor_bam = samples.map { v -> record(id: v.id,
                                           bam_or_cov: v.tumor_bam,
-                                          index: v.tumor_bam_index) }
+                                          index: v.tumor_bam_index,
+                                          prefix: "1-"
+    ) }
     normal_bam = samples.map { v -> record(id: v.id,
                                            bam_or_cov: v.normal_bam,
-                                           index: v.normal_bam_index) }
+                                           index: v.normal_bam_index,
+                                           prefix: "0-",
+    ) }
 
 
     if (!purecn_normaldb && !purecn_mapping_bias) {
