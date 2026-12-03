@@ -406,7 +406,7 @@ def msisensorpro_fmt(
     )
 
     if clingen_gene is not None:
-        clingen_df = read_clingen(clingen_gene)
+        clingen_df = read_clingen(clingen_gene, filetype="gene-disease")
         with_cg = (
             df.join(clingen_df, left_on="symbol", right_on="GENE SYMBOL")
             .with_columns(

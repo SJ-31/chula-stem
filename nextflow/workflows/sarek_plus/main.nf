@@ -454,6 +454,8 @@ workflow {
     mutational_signatures = sigprofiler
     msisensorpro = msisensorpro
     merged_cnvs = merged_cnvs
+    clingen_gene = clingen_gene
+    clingen_dosage = clingen_dosage
 }
 
 output {
@@ -509,6 +511,12 @@ output {
         path {
             (params.save_references ? "reference" : null)
         }
+    }
+    clingen_dosage {
+        path { (params.save_references && !params.clingen_dosage ? "reference" : null) }
+    }
+    clingen_gene {
+        path { (params.save_references && !params.clingen_gene ? "reference" : null) }
     }
     dbvar_somatic_sv {
         path { (params.save_references ? "reference" : null) }
