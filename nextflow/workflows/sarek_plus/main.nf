@@ -252,8 +252,8 @@ workflow {
             params.purecn_mapping_bias,
             params.purecn_normaldb,
             params.snp_blacklist,
-            params.defaults.purity,
-            params.defaults.ploidy,
+            params.defaults.purity as String,
+            params.defaults.ploidy as String,
             "hg38",
             params.purecn_path,
         )
