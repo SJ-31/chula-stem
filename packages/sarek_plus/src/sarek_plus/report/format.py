@@ -428,7 +428,9 @@ def msisensorpro_fmt(
         with_cg = pl.DataFrame()
 
     if msi_reference is not None:
-        msi_ref = pl.read_csv(msi_reference, separator="\t", null_values=["."])
+        msi_ref = pl.read_csv(
+            msi_reference, separator="\t", null_values=["."], infer_schema_length=None
+        )
         with_ref = (
             df.join_where(
                 msi_ref,

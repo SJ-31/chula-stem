@@ -9,8 +9,8 @@ process PURECN_CALL {
     )
     normaldb: Path
     bait_intervals: Path
-    mapping_bias: Path
-    snp_blacklist: Path
+    mapping_bias: Path?
+    snp_blacklist: Path?
     default_purity: String
     default_ploidy: String
     genome_build: String

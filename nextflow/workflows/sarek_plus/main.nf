@@ -219,7 +219,7 @@ workflow {
 
         to_purecn = tool_outs
             .map { row ->
-                record(id: row.id, mutect2_vcf: row.mutect2_unfiltered)
+                record(id: row.id, mutect2_vcf: file(row.mutect2_unfiltered))
             }
             .join(
                 preprocessed.filter { v -> v.status == 0 }.map { v ->

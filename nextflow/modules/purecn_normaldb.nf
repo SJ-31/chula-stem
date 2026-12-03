@@ -11,8 +11,8 @@ process PURECN_NORMALDB {
     output:
     record(
         db: file(output),
-        mapping_bias: file(mapping_bias),
-        mapping_bias_hq: file(mapping_bias_hq),
+        mapping_bias: file(mapping_bias, optional: true),
+        mapping_bias_hq: file(mapping_bias_hq, optional: true),
         png: file(png),
         low_cov: file(low_cov),
     )
@@ -25,8 +25,8 @@ process PURECN_NORMALDB {
     output = "normalDB_${genome_build}.rds"
     png = "interval_weights_${genome_build}.png"
     low_cov = "low_coverage_targets_${genome_build}.bed"
-    mapping_bias = "mapping_bias_hg38.rds"
-    mapping_bias_hq = "mapping_bias_hq_sites_hg38.bed"
+    mapping_bias = "mapping_bias_${genome_build}.rds"
+    mapping_bias_hq = "mapping_bias_hq_sites_${genome_build}.bed"
 
     args = task.ext.args ?: ""
     pon_flag = pon ? " --normal-panel ${pon}" : ""
