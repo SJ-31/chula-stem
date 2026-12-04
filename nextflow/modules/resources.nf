@@ -7,8 +7,7 @@ process GET_CLINGEN_DOSAGE_SENSITIVITY {
     file(out)
 
     script:
-    date = java.time.LocalDate.now()
-    out = "ClinGen_Dosage_Sensitivity_${date}.csv"
+    out = "ClinGen_Dosage_Sensitivity.csv"
     url = "https://search.clinicalgenome.org/kb/gene-dosage/downloadall"
     """
     wget -O ${out} '${url}' --no-check-certificate
@@ -26,8 +25,7 @@ process GET_CLINGEN_GENE_DISEASE_VALIDITY {
     file(out)
 
     script:
-    date = java.time.LocalDate.now()
-    out = "ClinGen_Gene_Disease_Summary_${date}.csv"
+    out = "ClinGen_Gene_Disease_Summary.csv"
     url = "https://search.clinicalgenome.org/kb/gene-validity/download"
     """
     wget -O ${out} '${url}' --no-check-certificate
@@ -44,8 +42,7 @@ process GET_CLINVAR {
     file(out)
 
     script:
-    date = java.time.LocalDate.now()
-    out = "clinvar_${date}.vcf.gz"
+    out = "clinvar.vcf.gz"
     url = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz"
     """
     wget -O ${out} '${url}'
@@ -62,8 +59,7 @@ process GET_GNOMAD_CNV {
     file(out)
     
     script:
-    date = java.time.LocalDate.now()
-    out = "gnomad.v4.1.${date}.cnv.non_neuro.vcf.gz"
+    out = "gnomad.v4.1.cnv.non_neuro.vcf.gz"
     url = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/exome_cnv/gnomad.v4.1.cnv.non_neuro.vcf.gz"
     """
     wget -O ${out} ${url}
@@ -79,8 +75,7 @@ process GET_DBVAR_SOMATIC_SV {
     file(out)
 
     script:
-    date = java.time.LocalDate.now()
-    out = "dbvar_somatic_sv_${date}.bed"
+    out = "dbvar_somatic_sv.bed"
     url = "https://ftp.ncbi.nlm.nih.gov/pub/dbVar/sandbox/dbvarhub/hg38/somatic_sv.bed"
     """
     wget -O ${out} ${url}
@@ -100,8 +95,7 @@ process GET_CNV_REFERENCE {
     file(final_file)
 
     script:
-    date = java.time.LocalDate.now()
-    final_file = "aggregated_cnv_${date}.tsv"
+    final_file = "aggregated_cnv.tsv"
     """
     bcftools query -f "%CHROM\t%POS\t%INFO/END\t%INFO/Genes\tgnomADv4.1\t%INFO/SVTYPE\tNA" "${gnomad_cnv}" | \\
     xan -d "\t" -n rename chr,start,end,genes,source,type,accession > ${final_file}
@@ -125,9 +119,8 @@ process GET_MSI_REFERENCE {
     file(final_file)
     
     script:
-    date = java.time.LocalDate.now()
     clinvar_msi = "msi-${clinvar.name}"
-    final_file = "aggregated_msi_${date}.tsv" 
+    final_file = "aggregated_msi.tsv" 
     """
     bcftools filter -i "INFO/CLNVC = 'Microsatellite'" ${clinvar} -O z >"${clinvar_msi}"
 

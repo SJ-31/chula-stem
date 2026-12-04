@@ -442,6 +442,7 @@ workflow {
     // TODO: can save some other stuff as an index from the report channel
     optitype = optitype
     // to_index = to_report
+    purecn_call = purecn_call
     report = report
     clinvar = clinvar
     dbvar_somatic_sv = dbvar_somatic_sv
@@ -451,6 +452,10 @@ workflow {
     format_fields = format_fields
     vep_tsvs = vep_tsvs
     sarek_out = sarek_out
+    purecn_normaldb = purecn_complete.normaldb
+    purecn_mapping_bias = purecn_complete.mapping_bias
+    purecn_bait_intervals = purecn_bait_intervals
+    purecn_coverage = purecn_coverage
     mutational_signatures = sigprofiler
     msisensorpro = msisensorpro
     merged_cnvs = merged_cnvs
@@ -466,27 +471,16 @@ output {
     //     }
     // }
     msisensorpro {
-        path { v ->
-            v.unstable >> "msisensorpro/${v.id}/${v.unstable.name}"
-            v.all >> "msisensorpro/${v.id}/${v.all.name}"
-            v.summary >> "msisensorpro/${v.id}/${v.summary.name}"
-            v.dis >> "msisensorpro/${v.id}/${v.dis.name}"
-        }
+        path { v -> "msisensorpro/${v.id}" }
     }
     report {
         path { v -> v.report >> "report/${v.id}/${v.report.name}" }
     }
     mutational_signatures {
-        path { v ->
-            v.dir >> "sigprofilerassignment/${v.id}/${v.dir.name}"
-        }
+        path { v -> "sigprofilerassignment/${v.id}" }
     }
     merged_cnvs {
-        path { v ->
-            v.classified >> "merged_cnvs/${v.id}/${v.classified?.name}"
-            v.concordant >> "merged_cnvs/${v.id}/${v.concordant.name}"
-            v.discordant >> "merged_cnvs/${v.id}/${v.discordant.name}"
-        }
+        path { v -> "merged_cnvs/${v.id}" }
     }
     sarek_out {
         path { v ->
@@ -495,10 +489,15 @@ output {
         }
     }
     optitype {
+        path { v -> "optitype/${v.id}" }
+    }
+    purecn_call {
         path { v ->
-            v.optitype_csv >> "optitype/${v.id}/${v.optitype_csv?.name}"
-            v.optitype_pdf >> "optitype/${v.id}/${v.optitype_pdf?.name}"
+            "purecn/${v.id}"
         }
+    }
+    purecn_coverage {
+        path { v -> "purecn/${v.id}" }
     }
     vep_tsvs {
         path { v -> v.tsv >> "annotation/${v.id}/${v.tsv.name}" }
@@ -522,7 +521,16 @@ output {
         path { (params.save_references ? "reference" : null) }
     }
     gnomad_cnv {
-        path { (params.save_references ? "reference" : null) }
+        path { (params.save_references ? "reference/purecn" : null) }
+    }
+    purecn_bait_intervals {
+        path { (params.save_references ? "reference/purecn" : null) }
+    }
+    purecn_normaldb {
+        path { (params.save_references ? "reference/purecn" : null) }
+    }
+    purecn_mapping_bias {
+        path { (params.save_references ? "reference/purecn" : null) }
     }
     msi_ref {
         path {

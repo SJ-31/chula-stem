@@ -98,6 +98,8 @@ workflow PURECN_COMPLETE {
     )
 
     emit:
+    normaldb = normaldb
+    mapping_bias = mapping_bias
     bait_intervals = bait_intervals
     call = purecn_call
     coverage = coverage_tumor
