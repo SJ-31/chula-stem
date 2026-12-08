@@ -29,6 +29,7 @@ params {
     sigprofiler_volume: String?
     sigprofiler_exclude: Path?
     cosmic_signatures: String?
+    mavedb: String?
     open_targets: String?
     panel_of_normals: Path?
     baits: Path?
@@ -420,6 +421,7 @@ workflow {
         to_report,
         report_cache,
         cosmic_signatures,
+        params.mavedb,
         clingen_dosage,
         clingen_gene,
         cnv_ref,
@@ -458,10 +460,9 @@ workflow {
 
 output {
     to_index {
-        path {
-            v ->
-            v.vcf_format_somatic >> "format_fields/${v.id}/${v.vcf_format_somatic.name}"  
-            v.vcf_format_germline >> "format_fields/${v.id}/${v.vcf_format_germline.name}" 
+        path { v ->
+            v.vcf_format_somatic >> "format_fields/${v.id}/${v.vcf_format_somatic.name}"
+            v.vcf_format_germline >> "format_fields/${v.id}/${v.vcf_format_germline.name}"
             v.vep_small_somatic >> "annotation/${v.id}/${v.vep_small_somatic.name}"
             v.vep_small_germline >> "annotation/${v.id}/${v.vep_small_germline.name}"
             v.vep_sv_somatic >> "annotation/${v.id}/${v.vep_sv_somatic.name}"
@@ -480,7 +481,10 @@ output {
         path { v -> "msisensorpro/${v.id}" }
     }
     report {
-        path { v -> v.report >> "report/${v.id}/${v.report.name}" }
+        path { v ->
+            v.report >> "report/${v.id}/${v.report.name}"
+            v.mavedb >> "report/${v.id}/${v.mavedb.name}"
+        }
     }
     mutational_signatures {
         path { v -> "sigprofilerassignment/${v.id}" }

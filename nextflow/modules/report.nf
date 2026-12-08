@@ -16,10 +16,10 @@ def pathsIntoString(map: Map) {
 
 process REPORT {
     cache false
-    // WARNING: it's possible for a leftover running process
-    // of "UPDATE_GENE_CACHE" to interfere with report generation
 
     input:
+    // WARNING: it's possible for a leftover running process
+    // of "UPDATE_GENE_CACHE" to interfere with report generation
     record(
         id: String,
         name: String?,
@@ -49,6 +49,7 @@ process REPORT {
     )
     cache_path: String
     cosmic_signatures: String?
+    mavedb: String?
     clingen_dosage_sensitivity: Path
     clingen_gene: Path
     cnv_reference: Path
@@ -61,7 +62,12 @@ process REPORT {
     filters: Map
 
     output:
-    record(id: id, report: file(filename), tmpdir: file("report_tmp"))
+    record(
+        id: id,
+        report: file(filename),
+        tmpdir: file("report_tmp"),
+        mavedb: file("mavedb_nonrelevant", optional: true),
+    )
 
     topic:
     record(id: id, process: "report", file: file("report.log")) >> "logs"
@@ -94,22 +100,30 @@ process REPORT {
     ]
     other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "details": details]
     config = ["paths": pathsIntoString(paths), "metadata": pathsIntoString(patient_metadata), "other_text": pathsIntoString(other_text), "download_therapy_data": false, "show_therapies": show_therapies, "tumor_sample": tumor_sample, "normal_sample": normal_sample]
-    
-    to_move = [vcf_format_somatic, vcf_format_germline, vep_small_somatic, vep_small_germline, optitype, purecn_purity_ploidy, vep_sv_germline, vep_sv_somatic, classify_cnv, cnv_data, sigprofiler, clingen_dosage_sensitivity, cnv_reference, msi_reference, msisensorpro, clingen_gene].findAll{ v -> v != null }.join(" ")
+
+    to_move = [vcf_format_somatic, vcf_format_germline, vep_small_somatic, vep_small_germline, optitype, purecn_purity_ploidy, vep_sv_germline, vep_sv_somatic, classify_cnv, cnv_data, sigprofiler, clingen_dosage_sensitivity, cnv_reference, msi_reference, msisensorpro, clingen_gene].findAll { v -> v != null }.join(" ")
 
     json = groovy.json.JsonOutput.toJson(config)
     json_text = groovy.json.JsonOutput.prettyPrint(json)
+    mavedb_str = mavedb ? "-m ${mavedb}" : ""
     """
     mkdir report_tmp
+    mkdir mavedb_nonrelevant
     mv ${to_move} report_tmp
     
     echo '${json_text}' > config.json
     
     pipeline_report -c config.json \\
         -o ${filename} \\
+        ${mavedb_str} \\
+        -u ./mavedb_nonrelevant
         -d ./report_tmp
 
     cp config.json report_tmp
+
+    if [[ -z \$(ls mavedb_nonrelevant) ]]; then
+        rmdir mavedb_nonrelevant
+    fi
 
     get_nextflow_log.bash report.log
     """

@@ -33,14 +33,31 @@ from sarek_plus.report.main import VariantCallingReport
     help="Comma-delimited list of therapy databases to include",
     default="open_targets,civic",
 )
+@click.option(
+    "-m",
+    "--mavedb_dump",
+    required=False,
+    help="Path to MaveDb dump for mapping with non-relevant variants",
+    default=None,
+)
+@click.option(
+    "-u",
+    "--mavedb_outdir",
+    required=False,
+    help="Path to store MaveDb reports",
+    default=".",
+)
 def entry_point(
     config_file: str,
     output: str,
     tmpdir: str,
     therapy_databases: str = "open_targets,civic",
+    mavedb_dump: str | None = None,
+    maveb_outdir: str = ".",
 ) -> None:
     with open(config_file, "r") as f:
         config: dict = json.load(f) if config_file.endswith("json") else yaml.load(f)
+    maveb_outdir = str(Path(maveb_outdir).absolute())
     report = VariantCallingReport(
         filename=output,
         metadata=config["metadata"],
@@ -53,6 +70,8 @@ def entry_point(
         filter_confident_therapies=config.get("filter_confident_therapies", True),
         download_therapy_data=config.get("download_therapy_data", False),
         show_therapies=config.get("show_therapies", True),
+        mavedb_dump=Path(mavedb_dump) if mavedb_dump else None,
+        mavedb_outdir=maveb_outdir,
     )
     if report:
         report.build()

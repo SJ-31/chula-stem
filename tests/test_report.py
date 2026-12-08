@@ -220,6 +220,10 @@ def test_report():
             "details": "DETAILS",
         },
         paths=paths,
+        mavedb_dump=here(
+            "analyses", "data_all", "reference", "variants", "mavedb-dump.2026062418131"
+        ),
+        mavedb_outdir=str(outdir),
         metadata={
             "age": 42,
             "sex": "YY",
