@@ -1,6 +1,14 @@
 #!/usr/bin/env ipython
 from __future__ import annotations
 
+# Formatting functions for the report
+# Functions ending in the suffix "_fmt" produce formatted dataframes for the
+#    report builder. They must return a tuple of "all", "relevant", "nonrelevant"
+#    the latter two being used directly for report tables
+#    In addition to cleaning up the output with string operations and renaming cols,
+#       these fns will add relevant links
+from great_tables import GT
+
 from sarek_plus.report.filters import (
     AnnotatedVariantFilters,
     CopyNumberVariantFilters,
@@ -14,12 +22,6 @@ try:
 except ImportError:  # Graceful fallback if IceCream isn't installed.
     ic = lambda *a: None if not a else (a[0] if len(a) == 1 else a)  # noqa
 
-# Formatting functions for the report
-# Functions ending in the suffix "_fmt" produce formatted dataframes for the
-#    report builder. They must return a tuple of "all", "relevant", "nonrelevant"
-#    the latter two being used directly for report tables
-#    In addition to cleaning up the output with string operations and renaming cols,
-#       these fns will add relevant links
 import re
 from collections.abc import Iterable
 from copy import deepcopy
@@ -814,24 +816,20 @@ def vep_fmt(
     f_lf = filter.apply_format_fields(f_lf)
     lf = lf.join(
         f_lf.select(join_cols + ["Alt_depth", "VAF"]), how=join_mode, on=join_cols
-    ).with_columns(
-        pl.concat_str(["CHROM", "POS"], separator=":").alias("Loc"),
-        pl.col("Alt_depth").cast(pl.Int64),
-    )
+    ).with_columns(pl.concat_str(["CHROM", "POS"], separator=":").alias("Loc"))
     if lf.collect().is_empty():
         return tuple([empty_table(rename.values())] * 3)
     clinsig: str = Rename.snp["CLIN_SIG"]
     wanted_cols: list = list(rename.values())
     lf = lf.drop("Gene").rename(rename)
     if variant_class != "sv" and ad_cols:
-        lf = lf.with_columns(pl.col(rename["Alt_depth"]).cast(pl.Float64).round(0))
+        lf = lf.with_columns(
+            pl.col(rename["Alt_depth"]).cast(pl.Float64).round(0).cast(pl.Int64)
+        )
     if variant_class != "sv" and af_cols:
         lf = lf.with_columns((pl.col(rename["VAF"]).cast(pl.Float64) * 100).round(2))
     lf = (
-        lf.with_columns(
-            pl.col("HGVS").alias("hgvs_orig"),
-            pl.col("HGVS").str.extract(r".*:(.*)$", 1),
-        )
+        lf.with_columns(pl.col("HGVS").str.extract(r".*:(.*)$", 1))
         .pipe(lambda x: str_split_unique(x, "Variant Type", ";", ";", format_var_type))
         .with_columns(
             cs.by_dtype(pl.String)
@@ -869,7 +867,7 @@ def vep_fmt(
         relevant = df.filter(relevant_mask)
         nonrelevant = df.filter(~relevant_mask)
         nonrelevant_store[variant_class] = nonrelevant.select(
-            "hgvs_orig", cs.starts_with("HGVS")
+            "VAF (%)", "VRS", "HGVSp", "Gene"
         )
         return lf, relevant.select(wanted_cols), nonrelevant.select(wanted_cols)
     return tuple([empty_table(rename.values())] * 3)
@@ -877,57 +875,83 @@ def vep_fmt(
 
 def fmt_mavedb(
     df: pl.DataFrame,
-    mavedb: MaveDB,
-    join_spec: dict[str, str],
-    gene_col: str = "Gene",
-    mave_gene_col: str = "targetGenes.HGNC",
-) -> pl.DataFrame:
+    mdb: MaveDB,
+    hgvs_col: str = "HGVSp",
+    gene_col: str = "SYMBOL",
+    remap_ensembl: bool = False,
+) -> tuple[pl.DataFrame, GT]:
     """
-    Annotate `df` with columns from MaveDB lookups, ready to
-    display in a reportlab table
-
-    Parameters
-    ----------
-    hgvs_spec : dict
-        Dictionary mapping columns in `df` to those in `mavedb` for joining.
-        E.g. {"HGVS": "hgvs.g", "HGVS": "hgvs.c"}
-
-    TODO: [2026-11-03 Tue] Finalize all the external variation sources
-    before doing this. Also consider producing an HTML report
-    for the uncertain variants or something similar.
-    Would be way easier to manage
+    Join `df` with data from MaveDb
 
     Returns
     -------
-    "[MaveDB ('SCORE_SET_TITLE')](SCORE_SET_URN): [FUNCTIONAL_SCORE](VARIANT_URN), "
-    DataFrame with a
-        - "Score"
-        - "MaveDB Score Set"
-        - "MaveDB classification"
+    Tuple of dataframe, and GT-formatted table ready to expor
     """
+    genes, hgvs = set(df[gene_col]), set(df[hgvs_col])
     tmp = []
-    for gene in df[gene_col].unique():
-        cur = df.filter(pl.col(gene_col) == gene)
-        from_mavedb = mavedb.gene_score_set(gene, col=mave_gene_col)
-        if from_mavedb.is_empty():
-            tmp.append(cur)
-            continue
-        for left, right in join_spec.items():
-            if right not in from_mavedb.columns:
-                continue
-            cleaned = (
-                from_mavedb.filter(pl.col(right).is_not_null())
-                .unique(right)
-                .with_columns(pl.col(right).str.replace(".*:", ""))
+    mave_cols = [
+        "scores.score",
+        "accession",
+        "title",
+        "targetGenes.HGNC",
+        "variant_ga4gh",
+        "hgvs.p",
+    ]
+    for gene in genes:
+        cur_df = (
+            mdb.gene_score_set(gene)
+            .select(mave_cols)
+            .pipe(MaveDB.add_urls)
+            .filter(
+                pl.col("scores.score").is_not_null(), pl.col("hgvs.p").is_not_null()
             )
-            cur = cur.join(
-                cleaned,
-                left_on=left,
-                right_on=right,
-                how="left",
+        )
+        if remap_ensembl:
+            cur_df = Ensembl116.remap_hgvs(
+                cur_df,
+                "hgvs.p",
+                old="refseq_protein",
+                new="ensembl_protein",
+                versioned=False,
             )
-        tmp.append(cur)
-    return pl.concat(tmp, how="diagonal_relaxed")
+        cur_df = cur_df.filter(pl.col("hgvs.p").is_in(hgvs))
+        if not cur_df.is_empty():
+            tmp.append(cur_df)
+    if tmp:
+        mave_df = (
+            pl.concat(tmp)
+            .join(df.drop(gene_col), left_on="hgvs.p", right_on=hgvs_col)
+            .sort("targetGenes.HGNC", "scores.score")
+        )
+    else:
+        print("WARNING: no variants from input df were found in MaveDb")
+        return pl.DataFrame(), GT(pl.DataFrame())
+    tab = (
+        GT(mave_df, groupname_col="targetGenes.HGNC", rowname_col="hgvs.p")
+        .fmt_url(columns="accession", label="Score Set")
+        .fmt_url(columns="variant_ga4gh", label="Variant")
+        .cols_merge(columns=["accession", "variant_ga4gh"], pattern="{0}, {1}")
+        .cols_move_to_end("accession")
+        .fmt_number("scores.score")
+        .data_color(palette="GnBu", columns="scores.score", reverse=True)
+        .cols_label(
+            {
+                "accession": "Links",
+                "scores.score": "Score",
+                "title": "Score Set Title",
+                "targetGenes.HGNC": "Gene",
+                "hgvs.p": "HGVSp",
+            }
+        )
+        .opt_horizontal_padding(scale=3)
+        .opt_row_striping()
+        .tab_options(
+            row_striping_background_color="#c3e7eb",
+            column_labels_background_color="#559f9f",
+            row_group_background_color="#87cfd6",
+        )
+    )
+    return mave_df, tab
 
 
 def str_split_contains(colname: str, query: list[str], separator: str = ";") -> pl.Expr:

@@ -7,6 +7,8 @@ from typing import Literal
 
 import polars as pl
 from attrs import Factory, define, field
+from chula_stem.utils import Ensembl116
+from great_tables import vals
 
 # [2026-10-30 Fri]
 # Plan for using maveDB data (and any other MAVE data)
@@ -160,11 +162,78 @@ class MaveDB:
         df = pl.DataFrame(rows).join(expr_df, on="variant_urn")
         return df
 
+    @staticmethod
+    def group_hgvs(
+        df: pl.DataFrame,
+        hgvs_col: str = "hgvs",
+        map_names: dict[str, dict[str, str]] | None = None,
+        versioned: bool = False,
+    ) -> pl.DataFrame:
+        """
+        Unify hgvs columns from `gene_score_set` into a single column `hgvs_col`
+
+        Parameters
+        ----------
+        map_names : dict | None
+            Specify new gene/transcript naming schemes for HGVS columns.
+            A dictionary mapping column names to a dictionary of old->new name
+            schemes
+            EX: {'hgvs.c': {'mane_select': 'ensembl', 'ncbi': 'ensembl'},
+                 'hgvs.p': {'mane_select_protein: 'uniprot'}}
+        """
+        map_names = map_names or {}
+        available = {"hgvs.p", "hgvs.c", "hgvs.g"} & set(df.columns)
+        if map_names:
+            for k, remap in map_names.items():
+                for old, new in remap.items():
+                    df = Ensembl116.remap_hgvs(
+                        df,
+                        col=k,
+                        old=old,
+                        new=new,
+                        versioned=versioned,
+                        keep_failed=True,
+                    )
+        df = df.with_columns(
+            pl.concat_list(available)
+            .list.filter(pl.element().is_not_null())
+            .alias(hgvs_col)
+        )
+        return df
+
+    @staticmethod
+    def add_urls(df: pl.DataFrame) -> pl.DataFrame:
+        """
+        Transform compatible MaveDB columns into clickable MD URLs
+        TODO: [2026-11-17 Tue] unfinished, finalize when you put
+            the report together
+
+        Parameters
+        ----------
+        variant_rep_col : str
+            Name of column to use for text when creating variant URLs
+        accession_rep_col : str
+            Name of column to use for text when creating accession URLs
+        """
+        if "variant_ga4gh" not in df.columns and "accession" not in df.columns:
+            raise ValueError("Neither variant data nor MAVE accession are in columns")
+        if "variant_ga4gh" in df.columns:
+            prefix = "https://mavedb.org/mavemd?search="
+            suffix = "&searchType=vrsDigest"
+            df = df.with_columns(
+                variant_ga4gh=prefix + pl.col("variant_ga4gh") + suffix
+            )
+        if "accession" in df.columns:
+            df = df.with_columns(
+                accession="https://mavedb.org/score-sets/" + pl.col("accession")
+            )
+        return df
+
     def gene_score_set(self, gene: str, col: str = "targetGenes.HGNC") -> pl.DataFrame:
         rel = self.score_sets.filter(pl.col(col) == gene)
         dfs = []
         for urn in rel["urn"]:
-            scores = pl.read_csv(self.urn2file(urn, "csv"))
+            scores = pl.read_csv(self.urn2file(urn, "csv"), null_values=["NA", "null"])
             if (mapped_file := self.urn2file(urn, "mapped")).exists():
                 mapped = self.get_mapping(mapped_file)
                 scores = scores.join(
@@ -179,9 +248,3 @@ class MaveDB:
             return pl.DataFrame()
         final = pl.concat(dfs, how="diagonal_relaxed").join(rel, on="urn")
         return final
-
-
-# TODO: when formatting the report, create a link to the variant on the
-# mavedb website from the ga4gh digest
-# And the source of the variant can also be the main score set URN
-# e.g. https://mavedb.org/score-sets/urn:mavedb:00000001-a-1

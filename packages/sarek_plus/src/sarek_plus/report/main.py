@@ -1,6 +1,14 @@
 #!/usr/bin/env ipython
 from __future__ import annotations
 
+from sarek_plus.report.format import fmt_mavedb
+
+try:
+    from icecream import ic
+
+    ic.configureOutput("dbg: ", includeContext=True)
+except ImportError:  # Graceful fallback if IceCream isn't installed.
+    ic = lambda *a: None if not a else (a[0] if len(a) == 1 else a)  # noqa
 import datetime
 import os
 from collections.abc import Callable
@@ -262,6 +270,7 @@ class VariantCallingReport(ResultsReport):
         tmpdir: str = "temp",
         therapy_databases=["open_targets", "civic"],
         mavedb_dump: Path | None = None,
+        mavedb_outdir: str = ".",
         font=FONT,
         bold_font=BOLD_FONT,
         filter_confident_therapies=True,
@@ -318,6 +327,7 @@ class VariantCallingReport(ResultsReport):
             )
         else:
             therapy_df = pl.DataFrame()
+        self.mavedb_outdir = mavedb_outdir
         self.mavedb: MaveDB | None = MaveDB(mavedb_dump) if mavedb_dump else None
 
         if not existing_variants_file:
@@ -325,6 +335,7 @@ class VariantCallingReport(ResultsReport):
         else:
             with open(existing_variants_file, "r") as f:
                 existing_variants = f.read().splitlines()
+        self.mavedb_lookup = {"germline": {}, "somatic": {}}
 
         self.table_calls: list[VariantTable] = [
             VariantTable(
@@ -338,6 +349,7 @@ class VariantCallingReport(ResultsReport):
                     "sample": self.tumor_sample,
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.somatic_small,
+                    "nonrelevant_store": self.mavedb_lookup["somatic"],
                 },
             ),
             VariantTable(
@@ -351,6 +363,7 @@ class VariantCallingReport(ResultsReport):
                     "sample": self.normal_sample,
                     "format_fields": self.paths.vcf_format_germline,
                     "filter": self.filters.germline_small,
+                    "nonrelevant_store": self.mavedb_lookup["germline"],
                 },
             ),
             VariantTable(
@@ -363,6 +376,7 @@ class VariantCallingReport(ResultsReport):
                     "variant_class": "sv",
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.somatic_sv,
+                    "nonrelevant_store": self.mavedb_lookup["somatic"],
                 },
             ),
             VariantTable(
@@ -375,6 +389,7 @@ class VariantCallingReport(ResultsReport):
                     "variant_class": "sv",
                     "format_fields": self.paths.vcf_format_somatic,
                     "filter": self.filters.germline_sv,
+                    "nonrelevant_store": self.mavedb_lookup["germline"],
                 },
             ),
             VariantTable(
@@ -777,6 +792,23 @@ class VariantCallingReport(ResultsReport):
                 name,
             )
             self.files["signatures"].append(name)
+
+        if self.mavedb is not None:
+            for group, gdict in self.mavedb_lookup.items():
+                for vclass, df in gdict.items():
+                    mave_df, tab = fmt_mavedb(
+                        df=df,
+                        mdb=self.mavedb,
+                        hgvs_col="HGVSp",
+                        gene_col="Gene",
+                        remap_ensembl=True,
+                    )
+                    vname = "structural" if vclass == "sv" else vclass
+                    if mave_df.is_empty():
+                        continue
+                    tab.tab_header(f"Non-relevant {vname} ({group})").write_raw_html(
+                        f"{self.mavedb_outdir}/mave_non-relevant_{vname}_{group}.html"
+                    )
 
     def _add_page_numbers(self, page: Page, total_pages: int, offset: int = 1) -> None:
         n: int = page.number

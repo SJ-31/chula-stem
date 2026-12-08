@@ -3,11 +3,14 @@
 import os
 from pathlib import Path
 
+import polars as pl
 import pytest
+from chula_stem.utils import Ensembl116
 from pyhere import here
 from sarek_plus import update_gene_cache
 from sarek_plus.databases import get_therapy_df
 from sarek_plus.mavedb import MaveDB
+from sarek_plus.report.format import fmt_mavedb
 
 
 def test_civic_lookup(tmp_path):
@@ -39,6 +42,7 @@ def test_open_targets(download_path, tmp_path):
         not_in_db_file=not_found,
         lookup=True,
     )
+    print(df)
     df_prev = get_therapy_df(set(genes), dbs=["open_targets"], cache=db, lookup=False)
     assert df.height == df_prev.height
     assert set(df["gene"]) == set(df_prev["gene"])
@@ -91,22 +95,35 @@ def test_update_db(tmp_path):
     print(lookup)
 
 
-# mdb = MaveDB("/home/shannc/Downloads/mavedb-dump.2026062418131")
-
-# val = (
-#     mdb.gene_score_set("CCR5").head(500)
-#     # .select(
-#     #     [
-#     #         "scores.score",
-#     #         "accession",
-#     #         "title",
-#     #         "targetGenes.HGNC",
-#     #         "classification",
-#     #         "hgvs.p",
-#     #     ]
-#     # )
-# )
-
-# from great_tables import GT, html, md
-
-# tab = GT(val).
+def test_fmt_mavedb():
+    mdb = MaveDB("/home/shannc/Downloads/mavedb-dump.2026062418131")
+    df, tab = fmt_mavedb(
+        pl.DataFrame(
+            {
+                "SYMBOL": ["CCR5"] * 20,
+                "HGVSp": [
+                    "NP_001381712.1:p.Ser7Ter",
+                    "NP_001381712.1:p.Cys20His",
+                    "NP_001381712.1:p.Lys22Ala",
+                    "NP_001381712.1:p.Pro19Cys",
+                    "NP_001381712.1:p.Ile9Ter",
+                    "NP_001381712.1:p.Glu18Ter",
+                    "NP_001381712.1:p.Leu69Lys",
+                    "NP_001381712.1:p.Cys101Tyr",
+                    "NP_001381712.1:p.Pro19Lys",
+                    "NP_001381712.1:p.Lys22Gln",
+                    "NP_001381712.1:p.Ser185Asn",
+                    "NP_001381712.1:p.Leu266Thr",
+                    "NP_001381712.1:p.Cys20=",
+                    "NP_001381712.1:p.Asn13Thr",
+                    "NP_001381712.1:p.Lys22Asn",
+                    "NP_001381712.1:p.Ser17Thr",
+                    "NP_001381712.1:p.Asn13Ter",
+                    "NP_001381712.1:p.Lys22Glu",
+                    "NP_001381712.1:p.Gln27=",
+                    "NP_001381712.1:p.Gln27His",
+                ],
+            }
+        ),
+        mdb,
+    )
