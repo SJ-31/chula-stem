@@ -1034,8 +1034,7 @@ def therapy_fmt(
                 pl.col("disease").str.to_lowercase().str.replace_all("_", " "),
             )
             .filter(  # Make sure that the therapies reported are relevant to cancer
-                (pl.col("db") == "PanDrugs2")
-                | pl.col("disease").str.contains_any(TUMOR_KEYWORDS)
+                pl.col("disease").str.contains_any(TUMOR_KEYWORDS)
             )
             .with_columns(
                 pl.col("disease")
@@ -1058,7 +1057,7 @@ def therapy_fmt(
                 ),
             )
             .with_columns(
-                pl.col("db_link").list.head(5).list.join(", "),
+                pl.col("db_link").list.unique().list.head(5).list.join(", "),
                 pl.col(["gene", "disease", "type", "source", "db"]).list.join(", "),
                 pl.col("therapies")
                 .str.split(":")

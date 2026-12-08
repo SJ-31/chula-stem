@@ -592,7 +592,7 @@ class OpenTargets(TherapyDB):
             .with_columns(
                 name=pl.col("therapies").replace(chembl_map),
                 db_link="https://platform.opentargets.org/target/" + pl.col("targetId"),
-                db=pl.lit("Open Targets"),
+                db="Open Targets:" + pl.col("gene"),
             )
             .pipe(self.filter_format_diseases)
             .with_columns(

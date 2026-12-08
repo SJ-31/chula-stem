@@ -57,10 +57,6 @@ params {
     report_details_page: String = "DETAILS PLACEHOLDER"
     filters: Map = [vrs: 10, vaf: 0.5, ncallers: 2]
 }
-// TODO: Some report formatting stuff you need to work on
-//      1. Properly link to the PubChemID for chembl data
-//          and also use the common name or whatever
-//      2. Use numbered links for OpenTargets data sources
 // TODO: integrate Mave data with the report
 
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
