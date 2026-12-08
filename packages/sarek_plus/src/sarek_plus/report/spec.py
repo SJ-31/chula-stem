@@ -101,9 +101,9 @@ class Widths:
         "Variant Read Support": AVAILABLE_WIDTH * 0.07,
         "Gene": AVAILABLE_WIDTH * 0.12,
         "HGVS": AVAILABLE_WIDTH * 0.14,
-        "Database Name": AVAILABLE_WIDTH * 0.16,
+        "Database Name": AVAILABLE_WIDTH * 0.13,
         "Variant Type": AVAILABLE_WIDTH * 0.2,
-        "ClinVar": AVAILABLE_WIDTH * 0.1,
+        "ClinVar": AVAILABLE_WIDTH * 0.13,
     }
     sv = {
         "Locus": AVAILABLE_WIDTH * 0.13,
@@ -156,6 +156,7 @@ class Rename:
         "VAF": "VAF (%)",
         "Alt_depth": "VRS",
         "SYMBOL": "Gene",
+        "HGVS": "HGVS",
         "Existing_variation": "Database Name",
         "Consequence": "Variant Type",
         "CLIN_SIG": "ClinVar",

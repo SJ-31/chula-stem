@@ -163,7 +163,7 @@ def gen_report_paths(sample) -> dict[str, Path | None]:
         "vcf_format_somatic": sarek_plus
         / "format_fields"
         / sample
-        / f"{sample}-format_fields_paired.tsv",
+        / f"{sample}-format_fields_somatic.tsv",
         "vep_small_germline": sarek_plus
         / "annotation"
         / sample

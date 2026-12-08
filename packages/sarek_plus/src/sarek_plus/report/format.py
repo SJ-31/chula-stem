@@ -763,8 +763,8 @@ def vep_fmt(
     variant_class: Literal["sv", "small"],
     format_fields: Path,
     sample: str | None = None,
-    mavedb: MaveDB | None = None,
     significant_hgvs: set | None = None,
+    nonrelevant_store: dict | None = None,
     filter: AnnotatedVariantFilters | None = None,
 ) -> tuple:
     """Format and filter vep output into a dataframe with values ready to write
@@ -816,6 +816,7 @@ def vep_fmt(
         f_lf.select(join_cols + ["Alt_depth", "VAF"]), how=join_mode, on=join_cols
     ).with_columns(
         pl.concat_str(["CHROM", "POS"], separator=":").alias("Loc"),
+        pl.col("Alt_depth").cast(pl.Int64),
     )
     if lf.collect().is_empty():
         return tuple([empty_table(rename.values())] * 3)
@@ -827,7 +828,10 @@ def vep_fmt(
     if variant_class != "sv" and af_cols:
         lf = lf.with_columns((pl.col(rename["VAF"]).cast(pl.Float64) * 100).round(2))
     lf = (
-        lf.with_columns(pl.col("HGVS").str.extract(r".*:(.*)$", 1))
+        lf.with_columns(
+            pl.col("HGVS").alias("hgvs_orig"),
+            pl.col("HGVS").str.extract(r".*:(.*)$", 1),
+        )
         .pipe(lambda x: str_split_unique(x, "Variant Type", ";", ";", format_var_type))
         .with_columns(
             cs.by_dtype(pl.String)
@@ -835,7 +839,10 @@ def vep_fmt(
             .str.replace_all("_", " ", literal=True),
         )
         .with_columns(
-            impact_score=pl.col("IMPACT").replace_strict(IMPACT_MAP, default=0)
+            pl.col("IMPACT")
+            .replace_strict(IMPACT_MAP, default=0)
+            .alias("impact_score"),
+            pl.col("Database Name").str.split(",").list.first().str.strip_chars(),
         )
         .sort(pl.col("impact_score"), descending=True)
         .group_by(pl.col(["Gene", "Locus"]))
@@ -861,15 +868,9 @@ def vep_fmt(
         )
         relevant = df.filter(relevant_mask)
         nonrelevant = df.filter(~relevant_mask)
-        # if variant_class != "sv":
-        #     nonrelevant = filter_multiallelic(
-        #         nonrelevant,
-        #         rename["VAF"],
-        #         lambda x: all(list(map(lambda vaf: float(vaf) >= 0.6, x))),
-        #         separator=",",
-        #     )
-        # if mavedb:
-        #     nonrelevant = fmt_mavedb(nonrelevant, mavedb)
+        nonrelevant_store[variant_class] = nonrelevant.select(
+            "hgvs_orig", cs.starts_with("HGVS")
+        )
         return lf, relevant.select(wanted_cols), nonrelevant.select(wanted_cols)
     return tuple([empty_table(rename.values())] * 3)
 
