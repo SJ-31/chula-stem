@@ -435,9 +435,8 @@ workflow {
 
     publish:
     // * Publish
-    // TODO: can save some other stuff as an index from the report channel
     optitype = optitype
-    // to_index = to_report
+    to_index = to_report
     purecn_call = purecn_call
     report = report
     clinvar = clinvar
@@ -445,8 +444,6 @@ workflow {
     gnomad_cnv = gnomad_cnv
     msi_ref = msi_ref
     cnv_ref = cnv_ref
-    format_fields = format_fields
-    vep_tsvs = vep_tsvs
     sarek_out = sarek_out
     purecn_normaldb = purecn_complete.normaldb
     purecn_mapping_bias = purecn_complete.mapping_bias
@@ -460,12 +457,25 @@ workflow {
 }
 
 output {
-    // to_index {
-
-    //     index {
-
-    //     }
-    // }
+    to_index {
+        path {
+            v ->
+            v.vcf_format_somatic >> "format_fields/${v.id}/${v.vcf_format_somatic.name}"  
+            v.vcf_format_germline >> "format_fields/${v.id}/${v.vcf_format_germline.name}" 
+            v.vep_small_somatic >> "annotation/${v.id}/${v.vep_small_somatic.name}"
+            v.vep_small_germline >> "annotation/${v.id}/${v.vep_small_germline.name}"
+            v.vep_sv_somatic >> "annotation/${v.id}/${v.vep_sv_somatic.name}"
+            v.vep_sv_germline >> "annotation/${v.id}/${v.vep_sv_germline.name}"
+            v.sigprofiler >> "sigprofilerassignment/${v.id}/${v.sigprofiler.name}"
+            v.msisensorpro >> "msisensorpro/${v.id}/${v.msisensorpro.name}"
+            v.classify_cnv >> "merged_cnvs/${v.id}/${v.classify_cnv.name}"
+            v.optitype >> "optitype/${v.id}/${v.optitype.name}"
+        }
+        index {
+            path "index.csv"
+            header true
+        }
+    }
     msisensorpro {
         path { v -> "msisensorpro/${v.id}" }
     }
@@ -494,12 +504,6 @@ output {
     }
     purecn_coverage {
         path { v -> "purecn/${v.id}" }
-    }
-    vep_tsvs {
-        path { v -> v.tsv >> "annotation/${v.id}/${v.tsv.name}" }
-    }
-    format_fields {
-        path { v -> v.tsv >> "format_fields/${v.id}/${v.tsv.name}" }
     }
     // * Optionally save references
     clinvar {
