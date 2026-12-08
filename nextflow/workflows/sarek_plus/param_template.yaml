@@ -1,0 +1,16 @@
+# Template of parameters for running sarek-plus
+
+genome: "/data/project/stemcell/shannc/reference/genomes/iGenomes.GATK.GRCh38/Sequence/WholeGenomeFasta/Homo_sapiens_assembly38.fasta"
+sigprofiler_volume: "/data/project/stemcell/shannc/reference/tool_specific/sigprofiler"
+cosmic_signatures: "/data/home/shannc/chula-stem/resources/cosmic_signatures_v3.6-2026-11-19.csv"
+patient_metadata: "./test_metadata.csv"
+mavedb: "/data/project/stemcell/shannc/reference/variants/mavedb-dump.2026062418131"
+purecn_mappability: /data/project/stemcell/shannc/reference/tool_specific/GCA_000001405.15_GRCh38_no_alt_analysis_set_100.bw
+baits: /data/project/stemcell/shannc/reference/exome_kits/MGI_V5/MGI_Exome_Capture_V5_lifted.bed
+gene_data_cache: /data/project/stemcell/shannc/output/nf-work/sarek_plus_test/gene_data.db
+open_targets: /data/project/stemcell/shannc/output/nf-work/sarek_plus_test/open_targets
+purecn_path: /data/project/stemcell/envs/purecn/lib/R/library/PureCN/extdata
+update_cache: true
+defaults:
+  purity: 0.5
+  ploidy: 2
