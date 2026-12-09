@@ -1,0 +1,72 @@
+
+- This pipeline is an extension of nf-core's =sarek= pipeline (hence the name "=sarek_plus="). It consumes variant calls output by =sarek=, cross-references them with clinical databases, and produces a PDF report summarizing the results for every sample.
+  * [2026-12-09 Wed] Last updated for =sarek= version 3.12
+
+* =sarek= configuration
+Minimal configuration to run =sarek= for compatibility with this pipeline
+#+begin_src yaml
+# REQUIRED
+consensus_min_count: 1 # Variants for the report can be filtered downstream with this metric
+concatenate_vcfs: true
+save_mapped: true
+save_output_as_bam: true
+snv_consensus_calling: true
+vep_custom_args: "--everything --filter_common --per_gene --total_length --offline --format vcf --hgvsg" # HGVS are needed 
+vep_include_fasta: true
+tools: "vep"
+#+end_src
+
+Optional, but recommended parameters. These are filled out in the template file =sarek_param_template.yaml=
+#+begin_src yaml
+save_reference: true
+only_paired_variant_calling: false
+normalize_vcfs: true
+joint_germline: true
+tools: "cnvkit,controlfreec,deepsomatic,deepvariant,freebayes,haplotypecaller,lofreq,manta,merge,mpileup,muse,mutect2,snpeff,strelka,tiddit,vep,ascat,varlociraptor"
+# For multiple runs, faster to save the resources specify them manually
+vep_cache: ""
+pon: ""
+pon_tbi: ""
+#+end_src
+* Optional routines
+** Copy number variant calling (=PureCN=)
++ Copy number variants: [[https://github.com/lima1/PureCN][PureCN]]
+  * The subworkflow used for PureCN follows the best practices outlined in [2], which uses (unfiltered) Mutect2 calls as the source of SNPs and performs internal segmentation.
+  * For optimal results, you should either provide a panel of normals or create one in the paired workflow so that PureCN can generate a mapping bias file.
+** HLA Typing (=optitype=)
+* Parameters
+- =genome: PATH=  
+  - Path to the same genome fasta file used by =sarek=
+- =patient_metadata: PATH=
+  - Metadata for each patient, to be displayed on the report. Is a CSV file with the following fields:
+- =mavedb: PATH= 
+  - Path to extracted MaveDb data dump, downloadable from [[https://doi.org/10.5281/zenodo.11201736][Zenodo]]
+- =baits: PATH=
+  - For analyzing exome data, the same file as `intervals` in the sarek configuration
+- =gene_data_cache: PATH=
+  - DuckDb database file storing gene-level therapeutic data for the report
+- =update_cache: BOOL= 
+  - Whether to update/fill the gene data cache with therapeutic data. Must be =true= for at least one run, then can be re-used later
+- =open_targets: OPTIONAL PATH=
+  - Path to open targets data directory.
+  - A directory with two subdirectories, each containing parquet files
+    - =clinical_target= — https://platform.opentargets.org/downloads/clinical_target/access
+    - =clinical_report= — https://platform.opentargets.org/downloads/clinical_report/access
+  - The files are automatically downloaded if not present
+- =SigprofilerAssignment= parameters
+  + =sigprofiler_volume: PATH=
+    + Cache directory for =SigprofilerAssignment=
+  + =cosmic_signatures: OPTIONAL PATH=
+    + COSMIC signature data, parsed from the https://cancer.sanger.ac.uk/signatures
+    + Generated with the resources/cosmic_signatures.py script
+- =PureCN= parameters
+  + =defaults=
+    + Default purity and ploidy for =PureCN=
+    + =purity: 0.5=
+    + =ploidy: 2=
+  + =purecn_mappability: PATH=
+    + =PureCN= mappability file. See [[https://bioconductor.org/packages/release/bioc/vignettes/PureCN/inst/doc/Quick.html#2_Prepare_environment_and_assay-specific_reference_files][here]]
+  + =purecn_path: PATH=
+    + Path to =extdata= directory of your =PureCN= installation. Required to access =PureCN= scripts
+
+* Report generation
