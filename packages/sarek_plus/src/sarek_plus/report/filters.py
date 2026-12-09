@@ -107,15 +107,15 @@ class AnnotatedVariantFilters(VariantFilters):
 @define
 class CopyNumberVariantFilters(VariantFilters):
     n_genes_in_region: int = 1
-    clinvar: set[str] = field(factory=set)
+    clinsig: set[str] = field(factory=set)
 
     def _apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         exprs = [
             pl.col("Genes in Region").str.split(",").list.n_unique()
             > self.n_genes_in_region
         ]
-        if self.clinvar:
-            exprs.append(pl.col("Classification").is_in(self.clinvar))
+        if self.clinsig:
+            exprs.append(pl.col("Classification").is_in(self.clinsig))
         filtered = df.filter(*exprs)
         return filtered
 

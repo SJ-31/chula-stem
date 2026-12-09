@@ -105,7 +105,7 @@ CRITERIA = [
     ),
     (
         "<b>Copy Number Variants</b>",
-        "At least one gene in the interval must have ClinGen dosage-sensitive information",
+        "At least one gene in the interval must have ClinGen dosage-sensitive information OR be known from ClinVar's CNV database",
         "None",
     ),
     (

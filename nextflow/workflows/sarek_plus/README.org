@@ -11,7 +11,7 @@ concatenate_vcfs: true
 save_mapped: true
 save_output_as_bam: true
 snv_consensus_calling: true
-vep_custom_args: "--everything --filter_common --per_gene --total_length --offline --format vcf --hgvsg" # HGVS are needed 
+vep_custom_args: "--everything --filter_common --per_gene --total_length --offline --format vcf --hgvsg" # HGVS are needed
 vep_include_fasta: true
 tools: "vep"
 #+end_src
@@ -37,7 +37,7 @@ For optimal results, you should either provide a panel of normals or create one 
 ** Mutational signature assignment (=SigprofilerAssignment=)
 Use [[https://github.com/SigProfilerSuite/SigProfilerAssignment][SigProfilerAssignment]] to assign known mutational signatures in somatic samples. Takes the VCF file specified by the =somatic_annotations_from= parameter
 * Parameters
-- =genome: PATH=  
+- =genome: PATH=
   - Path to the same genome fasta file used by =sarek=
 - =sarek_config: PATH=
   * YAML file containing complete configuration used to run =sarek=
@@ -46,13 +46,13 @@ Use [[https://github.com/SigProfilerSuite/SigProfilerAssignment][SigProfilerAssi
     * Only the =patient= field (corresponding to the same field in the =sarek= sample sheet) is required to generate the report; any fields not present or NULL will be filled with dashes
 - =tools: STRING=
   * Comma-delimited list of optional routines. The full list is =purecn,optitype,sigprofiler,msisensorpro=
-- =mavedb: PATH= 
+- =mavedb: PATH=
   - Path to extracted MaveDb data dump, downloadable from [[https://doi.org/10.5281/zenodo.11201736][Zenodo]]
 - =baits: PATH=
   - For analyzing exome data, the same file as `intervals` in the sarek configuration
 - =gene_data_cache: PATH=
   - DuckDb database file storing gene-level therapeutic data for the report
-- =update_cache: BOOL= 
+- =update_cache: BOOL=
   - Whether to update/fill the gene data cache with therapeutic data. Must be =true= for at least one run, then can be re-used later
 - =open_targets: OPTIONAL PATH=
   - Path to open targets data directory.
@@ -99,19 +99,18 @@ Use [[https://github.com/SigProfilerSuite/SigProfilerAssignment][SigProfilerAssi
   * =dbvar_somatic_sv: OPTIONAL PATH=
     * BED file containing =dbVar= somatic structural variants, downloaded from https://ftp.ncbi.nlm.nih.gov/pub/dbVar/sandbox/dbvarhub/hg38/somatic_sv.bed
   * =gnomad_cnv: OPTIONAL PATH=
-    * =gnomAD= copy number data, downloaded from https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/exome_cnv/gnomad.v4.1.cnv.non_neuro.vcf.gz 
+    * =gnomAD= copy number data, downloaded from https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/exome_cnv/gnomad.v4.1.cnv.non_neuro.vcf.gz
 - =somatic_annotations_from: consensus,mutect2=
   * =sarek= tool producing the VCF file from which to obtain somatic variant annotations from.
     * Can be any of the small somatic variant callers used by =sarek= —  =consensus,freebayes,deepsomatic,mutect2,muse=
   * Provide a comma-delimited list to handle missing outputs: reading from left to right, if output from the preferred tool isn't available, the next available one is used instead
++ =significant_hgvs=
+  * Text file containing variants known to be significant, which will automatically be labeled as "relevant" in the report. One variant per line, in HGVS format (protein, genomic, or coding reference).
 - =germline_annotations_from: consensus,haplotypecaller=
   * The germline equivalent of =somatic_annotations_from=
   * Valid tools include =consensus,freebayes,haplotypecaller,deepvariant=
 - =filters: MAP=
-  * A map used to filter out variants for the report. Supports the following keys
-    * =vrs: INT= minimum read depth required for variants
-    * =af: FLOAT= minimum allele frequency for somatic variants
-    * =ncallers: INT= minimum number of callers supporting a variant (only used if the =consensus= is specified as the annotation source)
+  * A map used to filter out variants for the report. The full list of supported filters is detailed in `Filters` below
 - Report decorations
   * =show_therapies: BOOL=
     * Whether to include table of relevant therapy data in the report
@@ -123,4 +122,63 @@ Use [[https://github.com/SigProfilerSuite/SigProfilerAssignment][SigProfilerAssi
     * Note text on the front page of the report, or path to text file containing report note, or string
   * =report_details: STRING|PATH=
     * Text under the report title, or path to text file containing it
+** Filters
+#+begin_src yaml
+annotated_variant_filters: # Valid for `*_small` and `*_sv` variants
+    min_af: 0 # FLOAT. Minimum variant allele frequency 
+    min_ad: 0 # INT. Minimum variant allele depth
+    ad_mode: any # {any|all}. If multiple callers were used, specify whether they all must agree on the AD filter (all) or just one (any)
+    af_mode: any # {any|all}. The equivalent of `ad_mode` for `min_af`
+    min_callers: 1 # INT. Minimum number of callers to required to support a variant. Only valid when `consensus` is used as the annotation source
+    vep_impact: [] # LIST. Only allow variants with the specified VEP impact scores
+    # Valid terms: HIGH, MODERATE, LOW, MODIFIER
+    consequence: [] # LIST. Only allow variants with the specified consequences e.g. stop_gained, frameshift_variant, missense_variant etc.
+    # See https://jun2026.archive.ensembl.org/info/genome/variation/prediction/predicted_data.html for the full list of valid terms
+    clinsig: [] # LIST. Only allow variants with the specified clinical significance annotations
+    # Valid terms: pathogenic, likely_pathogenic, uncertain_significance, benign, likely_benign 
+    biotypes: [] # LIST. Only allow variants affecting the specified sequence biotypes e.g. protein_coding, lncRNA, enhancer etc.
+    # See https://jun2026.archive.ensembl.org/info/genome/genebuild/biotypes.html for valid terms
+
+filters:
+  somatic_small: ANNOTATED_VARIANT_FILTERS
+  germline_small: ANNOTATED_VARIANT_FILTERS
+  somatic_sv: ANNOTATED_VARIANT_FILTERS
+  germline_sv: ANNOTATED_VARIANT_FILTERS
+  cnv:
+      n_genes_in_region: 1 # INT. Minimum number of genes in CNV region
+      clinsig: [] # LIST. Only allow CNVs with the specified clinical significance annotations, which are determined in the pipeline by ClassifyCNV following ACMG guidelines
+      # See https://cnvcalc.clinicalgenome.org/cnvcalc/
+      # Valid terms: pathogenic, likely_pathogenic, uncertain_significance, benign, likely_benign 
+
+  repeats:
+      gene_overlap: true # BOOL. Whether to display repeats that don't overlap any known gene.
+      # Only applies to non-relevant repeats, as overlapping with a gene is a preqrequisite to get the `relevant` label
+      repeat_length: 0 # INT
+#+end_src
 * Output
+- In the directory structure below directories surrounded by square brackets =[ ]= are optional and may not be generated depending on the parameters.
+  * With the exception of =reference=, all directories produce subdirectories corresponding to each patient in the =sarek= sample sheet.
+#+begin_src text
+{output-dir}
+├── format_fields/
+├── merged_cnvs/
+├── annotation/
+├── report/
+├── preprocessed.csv
+├── tool_outs.csv
+├── [msisensorpro/]
+├── [optitype/]
+├── [purecn/]
+├── [sigprofilerassignment/]
+└── [reference/]
+#+end_src
+** Report details
+- When the appropriate tools are specified in the =sarek= and =sarek_plus= parameters, the final report displays the results of small and structural variants, copy number variants, mutational signatures, as well as unstable microsatellite regions.
+  * As when running the pipeline, all other outputs besides small variants are optional and simply will be omitted from the report
+- Each variant observation is classified as "relevant" by the criteria below. All other variants are labeled "non-relevant", and placed in a separate table in the report.
+  * Small variants & SVs: must have clinical significance labels of =pathogenic= or =likely_pathogenic=
+  * CNVs: region must have a known annotation from the ClinVar CNV database or contain genes known to be dosage-sensitive (as labeled by ClinGen)
+  * Microsatellites: region must overlap a gene which has a ClinGen disease-association
+- If data are available (as in the relevant tool was specified in the parameters), but no observations pass the filters, the table page is still placed in the report, but with the disclaimer "NO DATA"
+- If MaveDb data is provided, non-relevant small and structural variants are cross-referenced with MAVE data, using HGVSp to find identical variants
+  * If present, HTML tables containing these results will be produced with the following path format: =report/<ID>/mavedb_nonrelevant/mave_non-relevant_[structural|small]_[germline|somatic].html=
