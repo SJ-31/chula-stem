@@ -14,7 +14,7 @@ save_trimmed: true
 save_output_as_bam: true
 snv_consensus_calling: true
 concatenate_vcfs: true
-consensus_min_count: 2
+consensus_min_count: 1
 vep_include_fasta: true
 vep_custom_args: "--everything --filter_common --per_gene --total_length --offline --format vcf --hgvsg"
 intervals: "/data/project/stemcell/shannc/reference/exome_kits/MGI_V5/MGI_Exome_Capture_V5_lifted.bed"
@@ -31,5 +31,5 @@ dbnsfp_tbi: "/data/project/stemcell/shannc/reference/variants/dbNSFP5.4a/dbNSFP5
 # dbnsfp_consequence:
 dbnsfp_fields: AlphaMissense_score,AlphaMissense_pred,VARITY_R_score,ESM1b_score,popEVE_score,popEVE_pred,MetaRNN_score,MetaRNN_pred,clinvar_review,clinvar_OMIM_id
 
-tools: "cnvkit,controlfreec,deepsomatic,deepvariant,freebayes,haplotypecaller,lofreq,manta,merge,mpileup,muse,mutect2,snpeff,strelka,tiddit,vep,ascat"
+tools: "cnvkit,controlfreec,deepsomatic,deepvariant,freebayes,haplotypecaller,lofreq,manta,merge,mpileup,muse,mutect2,snpeff,strelka,tiddit,vep,ascat,varlociraptor"
 # BUG: [2026-11-03 Tue] something's wrong with msisensorpro not using the correct reference genome
