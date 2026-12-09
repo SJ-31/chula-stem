@@ -19,6 +19,18 @@ process GET_CLINGEN_DOSAGE_SENSITIVITY {
     
 }
 
+process GET_COSMIC_SIGNATURES {
+    // Last updated [2026-12-09 Wed]
+    output:
+    file(out)
+
+    script:
+    out = "cosmic_signatures_v3.6.csv"
+    """
+    cosmic_signatures.py -o ${out} -s ,
+    """
+}
+
 process GET_CLINGEN_GENE_DISEASE_VALIDITY {
     // Last updated [2026-11-25 Wed]
     output:

@@ -48,7 +48,7 @@ process REPORT {
         sigprofiler: Path?
     )
     cache_path: String
-    cosmic_signatures: String?
+    cosmic_signatures: Path
     mavedb: String?
     clingen_dosage_sensitivity: Path
     clingen_gene: Path

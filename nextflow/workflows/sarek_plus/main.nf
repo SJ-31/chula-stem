@@ -10,7 +10,7 @@ include { MERGE_CLASSIFY_CNV } from "./modules/merge_classify_cnv.nf"
 include { REPORT } from "./modules/report.nf"
 include { FORMAT_VEP_VCF } from "./modules/format_vep_vcf.nf"
 include { MSISENSORPRO ; MSISENSORPRO_SCAN } from "./modules/msisensorpro.nf"
-include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY ; GET_CLINVAR ; GET_DBVAR_SOMATIC_SV ; GET_CNV_REFERENCE ; GET_MSI_REFERENCE ; GET_GNOMAD_CNV } from "./modules/resources.nf"
+include { GET_CLINGEN_DOSAGE_SENSITIVITY ; GET_CLINGEN_GENE_DISEASE_VALIDITY ; GET_CLINVAR ; GET_DBVAR_SOMATIC_SV ; GET_CNV_REFERENCE ; GET_MSI_REFERENCE ; GET_GNOMAD_CNV ; GET_COSMIC_SIGNATURES } from "./modules/resources.nf"
 
 nextflow.enable.types = true
 params {
@@ -58,8 +58,6 @@ params {
     report_details_page: String = "DETAILS PLACEHOLDER"
     filters: Map = [vrs: 10, vaf: 0.5, ncallers: 2]
 }
-// TODO: integrate Mave data with the report
-
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
 
 def checkValidFile(f: String?, message: String) {
@@ -295,7 +293,6 @@ workflow {
     if ("sigprofiler" in tools) {
         // ** Sigprofiler
         checkValidFile(params.sigprofiler_volume, "Sigprofiler volume required by sigprofiler")
-        checkValidFile(params.cosmic_signatures, "COSMIC signatures reference required if using sigprofiler")
         sigprofiler = SIGPROFILERASSIGNMENT(
             tool_outs.filter { v -> v.output_type != "germline" }.map { v ->
                 record(
@@ -308,7 +305,7 @@ workflow {
             params.sigprofiler_volume,
         )
         to_report_sigprofiler = sigprofiler.map { v -> record(id: v.id, sigprofiler: v.activities) }
-        cosmic_signatures = params.cosmic_signatures
+        cosmic_signatures = params.cosmic_signatures ? channel.value(file(params.cosmic_signatures)) : GET_COSMIC_SIGNATURES()
     }
     else {
         to_report_sigprofiler = channel.empty()
@@ -456,6 +453,7 @@ workflow {
     merged_cnvs = merged_cnvs
     clingen_gene = clingen_gene
     clingen_dosage = clingen_dosage
+    cosmic_signatures = cosmic_signatures
 }
 
 output {
@@ -520,6 +518,9 @@ output {
     }
     clingen_gene {
         path { (params.save_references && !params.clingen_gene ? "reference" : null) }
+    }
+    cosmic_signatures {
+        path { (params.save_references && !params.cosmic_signatures ? "reference" : null) }
     }
     dbvar_somatic_sv {
         path { (params.save_references ? "reference" : null) }
