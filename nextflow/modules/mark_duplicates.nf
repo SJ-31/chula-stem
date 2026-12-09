@@ -9,7 +9,7 @@ process MARK_DUPLICATES {
     reference: String
 
     output:
-    record(id: id, aligned: file(out), qc: file(txt))
+    record(id: id, aligned: file(out), qc: file(txt), suffix: suffix)
     
     topic:
     record(id: id, suffix: suffix, process: "mark_duplicates", file: "dedup.log") >> "logs"

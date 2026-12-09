@@ -16,6 +16,7 @@ process FASTP {
         id: id,
         fastq_1: file(output1),
         fastq_2: file(output2),
+        suffix: suffix,
         failed: file("${id}.fail.fastq.gz", optional: true),
         json: file("${prefix}.json"),
         html: file("${prefix}.html"),

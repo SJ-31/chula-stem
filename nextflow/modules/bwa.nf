@@ -18,6 +18,7 @@ process BWA {
     record(
         id: id,
         aligned: file(out),
+        suffix: suffix,
     )
 
     topic:
