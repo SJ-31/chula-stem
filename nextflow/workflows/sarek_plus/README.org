@@ -1,7 +1,7 @@
 
-- This pipeline is an extension of nf-core's =sarek= pipeline (hence the name "=sarek_plus="). It consumes variant calls output by =sarek=, cross-references them with clinical databases, and produces a PDF report summarizing the results for every sample.
-  * [2026-12-09 Wed] Last updated for =sarek= version 3.12
+This pipeline is an extension of nf-core's =sarek= pipeline (hence the name "=sarek_plus="). It consumes variant calls output by =sarek=, cross-references them with clinical databases, and produces a PDF report summarizing the results for every sample.
 
+[2026-12-09 Wed] Last updated for =sarek= version 3.12
 * =sarek= configuration
 Minimal configuration to run =sarek= for compatibility with this pipeline
 #+begin_src yaml
