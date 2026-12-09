@@ -39,6 +39,7 @@ params {
     purecn_bait_intervals: Path?
     purecn_mapping_bias: Path?
     purecn_mappability: String?
+    significant_hgvs: String?
     // The GEM mappability file used by Control-FREEC
     // cannot be read by PureCN. Use the files listed in
     // the vignette
@@ -419,6 +420,7 @@ workflow {
         report_cache,
         cosmic_signatures,
         params.mavedb,
+        params.significant_hgvs,
         clingen_dosage,
         clingen_gene,
         cnv_ref,

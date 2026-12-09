@@ -50,6 +50,7 @@ process REPORT {
     cache_path: String
     cosmic_signatures: Path
     mavedb: String?
+    significant_hgvs: String?
     clingen_dosage_sensitivity: Path
     clingen_gene: Path
     cnv_reference: Path
@@ -97,6 +98,7 @@ process REPORT {
         "cnv_reference": cnv_reference,
         "clingen_dosage_sensitivity": clingen_dosage_sensitivity,
         "msi_reference": msi_reference,
+        "significant_hgvs": significant_hgvs,
     ]
     other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "front_page_details": details]
     config = ["paths": pathsIntoString(paths), "metadata": pathsIntoString(patient_metadata), "other_text": pathsIntoString(other_text), "download_therapy_data": false, "show_therapies": show_therapies, "tumor_sample": tumor_sample, "normal_sample": normal_sample]

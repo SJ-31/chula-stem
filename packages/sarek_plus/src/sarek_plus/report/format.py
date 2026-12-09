@@ -765,7 +765,7 @@ def vep_fmt(
     variant_class: Literal["sv", "small"],
     format_fields: Path,
     sample: str | None = None,
-    significant_hgvs: set | None = None,
+    significant_hgvs: set | Path | None = None,
     nonrelevant_store: dict | None = None,
     filter: AnnotatedVariantFilters | None = None,
 ) -> tuple:
@@ -776,6 +776,8 @@ def vep_fmt(
     """
     filter = filter or AnnotatedVariantFilters()
     significant_hgvs = significant_hgvs or set()
+    if isinstance(significant_hgvs, Path):
+        significant_hgvs = set(significant_hgvs.read_text().splitlines())
     lf: pl.LazyFrame = (
         pl.scan_csv(
             vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
