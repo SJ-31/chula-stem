@@ -98,7 +98,7 @@ process REPORT {
         "clingen_dosage_sensitivity": clingen_dosage_sensitivity,
         "msi_reference": msi_reference,
     ]
-    other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "details": details]
+    other_text = ["title": title, "disclaimer": disclaimer, "front_page_note": front_page_note, "front_page_details": details]
     config = ["paths": pathsIntoString(paths), "metadata": pathsIntoString(patient_metadata), "other_text": pathsIntoString(other_text), "download_therapy_data": false, "show_therapies": show_therapies, "tumor_sample": tumor_sample, "normal_sample": normal_sample]
 
     to_move = [vcf_format_somatic, vcf_format_germline, vep_small_somatic, vep_small_germline, optitype, purecn_purity_ploidy, vep_sv_germline, vep_sv_somatic, classify_cnv, cnv_data, sigprofiler, clingen_dosage_sensitivity, cnv_reference, msi_reference, msisensorpro, clingen_gene].findAll { v -> v != null }.join(" ")
