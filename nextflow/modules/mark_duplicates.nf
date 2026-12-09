@@ -1,17 +1,24 @@
-process MARK_DUPLICATES {
-    ext version: params.gatk_version
+nextflow.enable.types = true
 
+process MARK_DUPLICATES {
     input:
-    tuple val(meta), path(aligned)
-    val reference
+    record(id: String,
+           aligned: Path,    
+           suffix: String?
+    )
+    reference: String
 
     output:
-    tuple val(meta), path(out), emit: dedup
-    tuple val(meta), path(txt), emit: qc
+    record(id: id, aligned: file(out), qc: file(txt))
+    
+    topic:
+    record(id: id, suffix: suffix, process: "mark_duplicates", file: "dedup.log") >> "logs"
+    tuple("mark_duplicates", eval("gatk --version | grep GATK | sed 's/.*v//'")) >> "versions"
 
     script:
-    out = Utl.getName(meta, "dedup", "bam")
-    txt = Utl.getName(meta, "dedup_metrics", "txt")
+    suffix = suffix ?: ""
+    out = "${id}${suffix}-dedup.bam"
+    txt = "${id}${suffix}-dedup_metrics.txt"
     """
     gatk SortSam -I ${aligned} \\
         -O sorted.bam \\

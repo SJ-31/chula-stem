@@ -1,17 +1,16 @@
+nextflow.enable.types = true
+
 process BQSR {
-    ext version: params.gatk_version
-
-    label "big_mem"
-
     input:
-
-
-
+    record(id: String,   
+           aligned: Path,
+           suffix: String
+    )
     // Recalibrate and also obtain covariate plot
-    tuple val(meta), path(bam)
-    val reference
-    val known_sites // Array containing known sites
-    val record_recal
+    reference: String
+    known_sites: String
+    record_recal: Boolean
+
 
     output:
     tuple val(meta), path(recal), emit: bam
@@ -19,21 +18,26 @@ process BQSR {
     tuple val(meta), path(recal_dir), emit: recal_tables
     tuple val(meta), path("*.log"), emit: logfile
 
+    topic:
+    record(id: id, suffix: suffix, process: "bqsr", file: "bqsr.log") >> "logs"
+    tuple("bqsr", eval("gatk --version | grep GATK | sed 's/.*v//'")) >> "versions"
+
+    
     script:
-    recal = Utl.getName(meta, "recal", "bam")
-    report = Utl.getName(meta, "AnalyzeCovariates", "pdf")
+    recal = "${id}${suffix}-recal.bam"
+    report = "${id}${suffix}-AnalyzeCovariates.pdf" 
     recal_dir = "recalibration_tables"
-    def sites_command = known_sites.collect { val -> "--known-sites ${val}" }.join(' ')
+    sites_command = known_sites.collect { val -> "--known-sites ${val}" }.join(' ')
     """
     gatk BaseRecalibrator \\
         -R ${reference} \\
-        -I ${bam} \\
+        -I ${aligned} \\
         ${sites_command} \\
         -O recalibration_1.table
 
     gatk ApplyBQSR \\
         -R ${reference} \\
-        -I ${bam} \\
+        -I ${aligned} \\
         -bqsr-recal-file recalibration_1.table \\
         -O ${recal}
 
