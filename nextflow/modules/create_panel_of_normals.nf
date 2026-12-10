@@ -1,31 +1,30 @@
-process CREATE_PANEL_OF_NORMALS {
-    ext version: "1"
+nextflow.enable.types = true
 
+process CREATE_PANEL_OF_NORMALS {
     input:
-    tuple val(meta), val(vcfs)
-    val minimum
-    val reference
-    val other_vcfs
+    prefix: String
+    vcfs: Bag<Path>
+    minimum: Integer
+    reference: Path
+    external_vcfs: List<String>?
 
     output:
+    record(pon: file(output), pon_ws: file(output_ws), pon_index: file("${output}.tbi"), pon_ws_index: file("${output_ws}.tbi"))
 
-    //
-    tuple val(meta), path(output), emit: pon // Empty pon with no sample information
-    tuple val(meta), path(output_ws), emit: pon_ws
-    path "*.tbi"
-    tuple val(meta), path("*.log"), emit: logfile
+    topic:
+    tuple("CREATE_PON", file("create_panel_of_normals.log")) >> "logs"
 
     script:
     //
-    output = Utl.getName(meta, "PON", "vcf.gz")
-    output_ws = Utl.getName(meta, "PON_ws", "vcf.gz")
+    output = "${prefix}-PON.vcf.gz"
+    output_ws = "${prefix}-PON_ws.vcg.gz"
     to_sample_spec = vcfs.toList().join("\n")
     to_sample_spec = "${to_sample_spec}\n"
-    other_flag = other_vcfs ? " -v other.txt " : ""
-    to_other_spec = other_vcfs.join("\n")
+    other_flag = external_vcfs ? " -v other.txt " : ""
+    external_vcf_spec = external_vcfs.join("\n")
     """
     echo -e -n "${to_sample_spec}" > samples.txt
-    echo -e -n "${to_other_spec}" > other.txt
+    echo -e -n "${external_vcf_spec}" > other.txt
 
     create_panel_of_normals.bash -l samples.txt \\
         -m ${minimum} \\
