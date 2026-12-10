@@ -6,6 +6,7 @@ include { SAMTOOLS_INDEX } from "./modules/samtools_index.nf"
 include { MUTECT2 } from "./modules/mutect2.nf"
 include { CLAIRS_TO } from "./modules/clairs_to.nf"
 include { FREEBAYES_JOINT } from "./modules/freebayes.nf"
+include { LOFREQ } from "./modules/lofreq.nf"
 include { CREATE_PANEL_OF_NORMALS } from "./modules/create_panel_of_normals.nf"
 
 nextflow.enable.types = true
@@ -29,9 +30,8 @@ params {
 // the structure of the input should be
 // id,fastq_1,fastq_2,vcf,aligned,aligned_index
 // [2026-12-10 Thu] Document this in the README
-// 
+//
 // Split up each sample depending on what file is available
-// TODO: set up https://github.com/CSB5/lofreq
 
 workflow {
 
@@ -82,16 +82,26 @@ workflow {
         indices = SAMTOOLS_INDEX(aligned_only)
 
         to_pon = aligned_only.join(indices, by: "id")
+        renamed_as_tumor = to_pon.map { v ->
+            record(
+                id: v.id,
+                tumor: v.aligned,
+                tumor_index: v.aligned_index,
+            )
+        }
+        
+        lofreq = "lofreq" in callers
+            ? LOFREQ(
+                renamed_as_tumor,
+                params.genome,
+                params.targets,
+                null,
+            )
+            : channel.empty()
 
         mutect2 = "mutect2" in callers
             ? MUTECT2(
-                to_pon.map { v ->
-                    record(
-                        id: v.id,
-                        tumor: v.aligned,
-                        tumor_index: v.aligned_index,
-                    )
-                },
+                renamed_as_tumor,
                 params.genome,
                 params.targets,
                 null,
@@ -122,8 +132,9 @@ workflow {
         vcf_ch = mutect2
             .map { v -> record(id: v.id, vcf: v.vcf) }
             .mix(clairs_to)
-            .mix(freebayes
-                 .map { v -> record(id: "freebayes_joint", vcf: v) }
+            .mix(lofreq)
+            .mix(
+                freebayes.map { v -> record(id: "freebayes_joint", vcf: v) }
             )
     }
     else {
@@ -142,6 +153,7 @@ workflow {
 
     publish:
     mutect2 = mutect2
+    lofreq = lofreq
     clairs_to = clairs_to
     pon = pon
     freebayes = freebayes
@@ -152,6 +164,9 @@ output {
     }
     mutect2 {
         path { v -> "variant_calling/${v.id}/mutect2" }
+    }
+    lofreq {
+        path { v -> "variant_calling/${v.id}/lofreq" }
     }
     clairs_to {
         path { v -> "variant_calling/${v.id}/clairs-to" }
