@@ -18,7 +18,7 @@ process MUTECT2 {
     interval_padding: Integer
 
     output:
-    record(id: id, variants: file(out), raw: file(raw), stats: file(stats))
+    record(id: id, vcf: file(out), raw: file(raw), stats: file(stats))
     topic:
     record(id: id, file: file("mutect2.log")) >> "logs"
 

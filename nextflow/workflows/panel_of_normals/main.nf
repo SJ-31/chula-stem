@@ -5,28 +5,37 @@ include { BQSR } from "./modules/bqsr.nf"
 include { SAMTOOLS_INDEX } from "./modules/samtools_index.nf"
 include { MUTECT2 } from "./modules/mutect2.nf"
 include { CLAIRS_TO } from "./modules/clairs_to.nf"
+include { FREEBAYES_JOINT } from "./modules/freebayes.nf"
+include { CREATE_PANEL_OF_NORMALS } from "./modules/create_panel_of_normals.nf"
 
 nextflow.enable.types = true
 
 params {
     input: Path
-    callers: String = "mutect2,octopus,clairs-to"
+    callers: String = "mutect2,freebayes,clairs-to"
     genome: String
     cohort: String = "cohort"
     known_variants: List<String> = []
     targets: String?
     mutect2_interval_padding: Integer = 50
     platform: String?
+    min_samples: Integer = 2
+    external_vcfs: List<String> = []
+    // TODO: document this as being paths of external population-level
+    // vcf resources, not sample resources e.g. other PONs, dbSNP etc.
 }
 // TODO: put down previous vcf as a field in the input csv
 // and have the option to specify samples with different file formats
 // the structure of the input should be
 // id,fastq_1,fastq_2,vcf,aligned,aligned_index
+// [2026-12-10 Thu] Document this in the README
+// 
 // Split up each sample depending on what file is available
-// TODO: set up https://github.com/freebayes/freebayes
 // TODO: set up https://github.com/CSB5/lofreq
 
 workflow {
+
+    main:
     input_ch = channel.of(params.input)
         .flatMap { v -> v.splitCsv(header: true) }
     callers = params.callers.tokenize(",")
@@ -90,6 +99,7 @@ workflow {
                 params.mutect2_interval_padding,
             )
             : channel.empty()
+
         clairs_to = "clairs-to" in callers
             ? CLAIRS_TO(
                 to_pon,
@@ -97,7 +107,56 @@ workflow {
                 params.targets,
                 params.platform,
             )
-        : channel.empty()
-        
+            : channel.empty()
+
+        freebayes = "freebayes" in callers
+            ? FREEBAYES_JOINT(
+                params.cohort,
+                to_pon.map { v -> v.aligned }.collect(),
+                to_pon.map { v -> v.aligned_index }.collect(),
+                params.genome,
+                params.targets,
+            )
+            : null
+
+        vcf_ch = mutect2
+            .map { v -> record(id: v.id, vcf: v.vcf) }
+            .mix(clairs_to)
+            .mix(freebayes
+                 .map { v -> record(id: "freebayes_joint", vcf: v) }
+            )
+    }
+    else {
+        vcf_ch = vcf_from_input
+        mutect2 = channel.empty()
+        clairs_to = channel.empty()
+    }
+
+    pon = CREATE_PANEL_OF_NORMALS(
+        params.cohort,
+        vcf_ch.map { v -> v.vcf }.collect(),
+        params.min_samples,
+        file(params.genome),
+        params.external_vcfs,
+    )
+
+    publish:
+    mutect2 = mutect2
+    clairs_to = clairs_to
+    pon = pon
+    freebayes = freebayes
+}
+
+output {
+    pon {
+    }
+    mutect2 {
+        path { v -> "variant_calling/${v.id}/mutect2" }
+    }
+    clairs_to {
+        path { v -> "variant_calling/${v.id}/clairs-to" }
+    }
+    freebayes {
+        path { "variant_calling" }
     }
 }
