@@ -15,7 +15,6 @@ process MUTECT2 {
     target_intervals: String? // For exome data, path to target intervals file
     germline_resource: String? // A germline resource in the form of a population vcf with AF
     panel_of_normals: String?
-    interval_padding: Integer
 
     output:
     record(id: id, vcf: file(out), raw: file(raw), stats: file(stats))
@@ -50,7 +49,6 @@ process MUTECT2 {
         ${genotype_pon_flag} \\
         ${target_flag} \\
         --f1r2-tar-gz ${raw} \\
-        --interval-padding ${interval_padding} \\
         --output ${out}
 
     get_nextflow_log.bash mutect2.log

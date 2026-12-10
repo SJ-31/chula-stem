@@ -13,25 +13,15 @@ nextflow.enable.types = true
 
 params {
     input: Path
-    callers: String = "mutect2,freebayes,clairs-to"
+    callers: String = "mutect2,freebayes,clairs-to,lofreq"
     genome: String
     cohort: String = "cohort"
     known_variants: List<String> = []
     targets: String?
-    mutect2_interval_padding: Integer = 50
     platform: String?
     min_samples: Integer = 2
     external_vcfs: List<String> = []
-    // TODO: document this as being paths of external population-level
-    // vcf resources, not sample resources e.g. other PONs, dbSNP etc.
 }
-// TODO: put down previous vcf as a field in the input csv
-// and have the option to specify samples with different file formats
-// the structure of the input should be
-// id,fastq_1,fastq_2,vcf,aligned,aligned_index
-// [2026-12-10 Thu] Document this in the README
-//
-// Split up each sample depending on what file is available
 
 workflow {
 
@@ -65,7 +55,7 @@ workflow {
 
     if (callers) {
         fastp = FASTP(fastq_ch)
-        to_bwa = fastp.map { v -> record(id: v.id, fastq_1: v.fastq_1, fastq_2: v.fastq_2, suffix: v.suffix) }
+        to_bwa = fastp.map { v -> record(id: v.id, fastq_1: v.fastq_1, fastq_2: v.fastq_2, suffix: v.suffix, rgpl: params.platform) }
         mapped = BWA(to_bwa, params.genome)
         dedup = MARK_DUPLICATES(mapped, params.genome)
         recal = BQSR(
@@ -89,7 +79,7 @@ workflow {
                 tumor_index: v.aligned_index,
             )
         }
-        
+
         lofreq = "lofreq" in callers
             ? LOFREQ(
                 renamed_as_tumor,
@@ -106,7 +96,6 @@ workflow {
                 params.targets,
                 null,
                 null,
-                params.mutect2_interval_padding,
             )
             : channel.empty()
 
@@ -127,7 +116,10 @@ workflow {
                 params.genome,
                 params.targets,
             )
-            : null
+        : null
+        // BUG: you want to add freebayes to `external_vcfs` somehow
+        // so that it isn't incorrectly considered as representing
+        // a single sample
 
         vcf_ch = mutect2
             .map { v -> record(id: v.id, vcf: v.vcf) }

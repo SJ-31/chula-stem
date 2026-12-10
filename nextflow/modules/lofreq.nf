@@ -25,9 +25,10 @@ process LOFREQ {
 
     script:
     output = "${id}-lofreq.vcf.gz"
-    germline_flag = germline_resource ? "-d ${germline_resource}" : "" 
+    germline_flag = germline_resource ? "-d ${germline_resource}" : ""
     call_command = normal == null ? "call ${tumor}" : "somatic -n ${normal} -t ${tumor} ${germline_flag}"
     target_flag = targets ? "-l ${targets}" : ""
+    args = task.ext.args ?: ""
     """
     lofreq ${call_command} \\
         ${args} \\
