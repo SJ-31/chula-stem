@@ -221,7 +221,7 @@ def _make_sarek_manifest(
     assert not cfg.get("trim_fastq", False) or (
         cfg["trim_fastq"] and cfg.get("save_trimmed", False)
     ), "If trimming is enabled, must save trimmed output"
-    assert annotation.exists(), "`annotations` directory must exist"
+    assert annotation.exists(), f"`annotations` {annotation} directory must exist"
 
     cfg["tools"] = tools
 
