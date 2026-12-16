@@ -65,22 +65,25 @@ def _format_vep_vcf(
     qstring = "\t".join(list(filter(lambda x: x, vcf_cols)))
     runstr = rf"bcftools query -f '{qstring}' {input}"
     proc2: CompletedProcess = run(runstr, shell=True, capture_output=True, check=True)
-    df = (
-        pl.read_csv(
-            io.StringIO(proc2.stdout.decode()),
-            separator="\t",
-            new_columns=columns,
-            null_values=".",
-            infer_schema_length=None,
+    try:
+        df = (
+            pl.read_csv(
+                io.StringIO(proc2.stdout.decode()),
+                separator="\t",
+                new_columns=columns,
+                null_values=".",
+                infer_schema_length=None,
+            )
+            .with_columns(pl.col(vep_info_field).str.split(","))
+            .explode(vep_info_field)
+            .with_columns(
+                pl.col(vep_info_field).str.split("|").list.to_struct(fields=vep_columns)
+            )
+            .unnest(vep_info_field)
+            .pipe(empty_string2null)
         )
-        .with_columns(pl.col(vep_info_field).str.split(","))
-        .explode(vep_info_field)
-        .with_columns(
-            pl.col(vep_info_field).str.split("|").list.to_struct(fields=vep_columns)
-        )
-        .unnest(vep_info_field)
-        .pipe(empty_string2null)
-    )
+    except pl.exceptions.NoDataError:
+        return pl.DataFrame()
     first_cols = ["CHROM", "POS", "REF", "ALT"]
     wanted_cols = first_cols + vep_columns + ["FILTER"] + fields_keep
     df = df.select(wanted_cols)
@@ -392,20 +395,21 @@ def extract_vcf_format(
         else {}
     )
     if len(input) == 1:
-        df: pl.DataFrame = _extract_format(input[0], samples=sample).with_columns(
-            pl.col("sample").replace(to_rename)
-        )
-        if caller:
-            df = df.with_columns(pl.lit(caller).alias("caller"))
+        df: pl.DataFrame = _extract_format(input[0], samples=sample)
+        if not df.is_empty():
+            df = df.with_columns(pl.col("sample").replace(to_rename))
+            if caller:
+                df = df.with_columns(pl.lit(caller).alias("caller"))
     else:
         tmp, callers = [], []
         for cur in input:
             cur_caller = None
             if ":" in cur:
                 cur_caller, cur = cur.split(":")
-            extracted = _extract_format(cur, samples=sample).with_columns(
-                pl.col("sample").replace(to_rename)
-            )
+            extracted = _extract_format(cur, samples=sample)
+            if extracted.is_empty():
+                continue
+            extracted = extracted.with_columns(pl.col("sample").replace(to_rename))
             if cur_caller:
                 extracted = extracted.with_columns(pl.lit(cur_caller).alias("caller"))
                 callers.append(cur_caller)
