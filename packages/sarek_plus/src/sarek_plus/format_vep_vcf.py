@@ -154,17 +154,21 @@ def _extract_format(vcf: str, samples: list[str] | None) -> pl.DataFrame:
         raise ValueError(
             f"None of the specified samples are in the VCF `{vcf}`. Samples present: {all_samples}"
         )
-    pos_df: pl.DataFrame = pl.read_csv(
-        run(
-            f"bcftools query -f '%CHROM\t%POS\t%ALT\t%REF' '{vcf}'",
-            shell=True,
-            capture_output=True,
-        ).stdout,
-        has_header=False,
-        new_columns=["CHROM", "POS", "ALT", "REF"],
-        separator="\t",
-        null_values=["."],
-    )
+    try:
+        pos_df: pl.DataFrame = pl.read_csv(
+            run(
+                f"bcftools query -f '%CHROM\t%POS\t%ALT\t%REF' '{vcf}'",
+                shell=True,
+                capture_output=True,
+            ).stdout,
+            has_header=False,
+            new_columns=["CHROM", "POS", "ALT", "REF"],
+            separator="\t",
+            null_values=["."],
+        )
+    except pl.exceptions.NoDataError:
+        print(f"WARNING: vcf `{vcf}` has no annotations")
+        return pl.DataFrame()
     format_types = get_vcf_types(vcf, "FORMAT")
     dfs = []
     for sample in samples:
