@@ -214,6 +214,7 @@ workflow {
         purecn_mappability = file(params.purecn_mappability)
 
         to_purecn = tool_outs
+            .filter{ v -> v.output_type == "paired" }
             .map { row ->
                 record(id: row.id, mutect2_vcf: file(row.mutect2_unfiltered))
             }
