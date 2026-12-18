@@ -255,14 +255,14 @@ workflow {
         )
         purecn_call = purecn_complete.call
         purecn_bait_intervals = purecn_complete.bait_intervals
-	purecn_normaldb = purecn_complete.normaldb
+        purecn_normaldb = purecn_complete.normaldb
         purecn_coverage = purecn_complete.coverage
-	purecn_mapping_bias = purecn_complete.mapping_bias
+        purecn_mapping_bias = purecn_complete.mapping_bias
     }
     else {
         purecn_call = channel.empty()
-	purecn_mapping_bias = channel.value(null)
-	purecn_normaldb = channel.value(null)
+        purecn_mapping_bias = channel.value(null)
+        purecn_normaldb = channel.value(null)
         purecn_bait_intervals = channel.value(null)
         purecn_coverage = channel.empty()
     }
@@ -465,16 +465,16 @@ workflow {
 output {
     to_index {
         path { v ->
-            v.vcf_format_somatic >> "format_fields/${v.id}/${v.vcf_format_somatic.name}"
-            v.vcf_format_germline >> "format_fields/${v.id}/${v.vcf_format_germline.name}"
-            v.vep_small_somatic >> "annotation/${v.id}/${v.vep_small_somatic.name}"
-            v.vep_small_germline >> "annotation/${v.id}/${v.vep_small_germline.name}"
-            v.vep_sv_somatic >> "annotation/${v.id}/${v.vep_sv_somatic.name}"
-            v.vep_sv_germline >> "annotation/${v.id}/${v.vep_sv_germline.name}"
-            v.sigprofiler >> "sigprofilerassignment/${v.id}/${v.sigprofiler.name}"
-            v.msisensorpro >> "msisensorpro/${v.id}/${v.msisensorpro.name}"
-            v.classify_cnv >> "merged_cnvs/${v.id}/${v.classify_cnv.name}"
-            v.optitype >> "optitype/${v.id}/${v.optitype.name}"
+            v.vcf_format_somatic >> "format_fields/${v.id}/${v.vcf_format_somatic?.name}"
+            v.vcf_format_germline >> "format_fields/${v.id}/${v.vcf_format_germline?.name}"
+            v.vep_small_somatic >> "annotation/${v.id}/${v.vep_small_somatic?.name}"
+            v.vep_small_germline >> "annotation/${v.id}/${v.vep_small_germline?.name}"
+            v.vep_sv_somatic >> "annotation/${v.id}/${v.vep_sv_somatic?.name}"
+            v.vep_sv_germline >> "annotation/${v.id}/${v.vep_sv_germline?.name}"
+            v.sigprofiler >> "sigprofilerassignment/${v.id}/${v.sigprofiler?.name}"
+            v.msisensorpro >> "msisensorpro/${v.id}/${v.msisensorpro?.name}"
+            v.classify_cnv >> "merged_cnvs/${v.id}/${v.classify_cnv?.name}"
+            v.optitype >> "optitype/${v.id}/${v.optitype?.name}"
         }
         index {
             path "index.csv"
@@ -487,7 +487,7 @@ output {
     report {
         path { v ->
             v.report >> "report/${v.id}/${v.report.name}"
-            v.mavedb >> "report/${v.id}/${v.mavedb.name}"
+            v.mavedb >> "report/${v.id}/${v.mavedb?.name}"
         }
     }
     mutational_signatures {
