@@ -255,10 +255,14 @@ workflow {
         )
         purecn_call = purecn_complete.call
         purecn_bait_intervals = purecn_complete.bait_intervals
+	purecn_normaldb = purecn_complete.normaldb
         purecn_coverage = purecn_complete.coverage
+	purecn_mapping_bias = purecn_complete.mapping_bias
     }
     else {
         purecn_call = channel.empty()
+	purecn_mapping_bias = channel.value(null)
+	purecn_normaldb = channel.value(null)
         purecn_bait_intervals = channel.value(null)
         purecn_coverage = channel.empty()
     }
@@ -446,8 +450,8 @@ workflow {
     msi_ref = msi_ref
     cnv_ref = cnv_ref
     sarek_out = sarek_out
-    purecn_normaldb = purecn_complete.normaldb
-    purecn_mapping_bias = purecn_complete.mapping_bias
+    purecn_normaldb = purecn_normaldb
+    purecn_mapping_bias = purecn_mapping_bias
     purecn_bait_intervals = purecn_bait_intervals
     purecn_coverage = purecn_coverage
     mutational_signatures = sigprofiler
@@ -455,7 +459,7 @@ workflow {
     merged_cnvs = merged_cnvs
     clingen_gene = clingen_gene
     clingen_dosage = clingen_dosage
-    cosmic_signatures = cosmic_signatures
+    // cosmic_signatures = cosmic_signatures
 }
 
 output {
@@ -516,14 +520,14 @@ output {
         }
     }
     clingen_dosage {
-        path { (params.save_references && !params.clingen_dosage ? "reference" : null) }
+        path { (params.save_references && params.clingen_dosage == null ? "reference" : null) }
     }
     clingen_gene {
-        path { (params.save_references && !params.clingen_gene ? "reference" : null) }
+        path { (params.save_references && params.clingen_gene == null ? "reference" : null) }
     }
-    cosmic_signatures {
-        path { (params.save_references && !params.cosmic_signatures ? "reference" : null) }
-    }
+    // cosmic_signatures {
+    //     path { (params.save_references && params.cosmic_signatures == null ? "reference" : null) }
+    // }
     dbvar_somatic_sv {
         path { (params.save_references ? "reference" : null) }
     }
