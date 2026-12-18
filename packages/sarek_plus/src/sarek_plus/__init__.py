@@ -142,17 +142,21 @@ def update_gene_cache(
     genes: set = set()
     for path in input_files:
         path: Path
-        if path.is_dir():
+        try:
+            if path.is_dir():
+                continue
+            if path.suffix == ".tsv":
+                df = pl.read_csv(path, separator="\t", infer_schema_length=None)
+                genes |= set(df[gene_col])
+            elif path.suffix == ".csv":
+                df = pl.read_csv(path, infer_schema_length=None)
+                genes |= set(df[gene_col])
+            else:
+                with open(path, "r") as f:
+                    genes |= set(f.read().splitlines())
+        except pl.exceptions.NoDataError():
+            print(f"WARNING: file {path} has no data")
             continue
-        if path.suffix == ".tsv":
-            df = pl.read_csv(path, separator="\t", infer_schema_length=None)
-            genes |= set(df[gene_col])
-        elif path.suffix == ".csv":
-            df = pl.read_csv(path, infer_schema_length=None)
-            genes |= set(df[gene_col])
-        else:
-            with open(path, "r") as f:
-                genes |= set(f.read().splitlines())
     if ignore_failed_file:
         genes -= set(ignore_failed_file.read_text().splitlines())
     _ = get_therapy_df(
