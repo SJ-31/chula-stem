@@ -54,12 +54,16 @@ def get_genes(file_spec: list[dict]) -> list:
     for spec in file_spec:
         if spec["file"] is None:
             continue
-        df = pl.read_csv(
-            spec["file"],
-            separator=spec.get("separator", "\t"),
-            null_values=["NA", "."],
-            infer_schema_length=None,
-        )
+        try:
+            df = pl.read_csv(
+                spec["file"],
+                separator=spec.get("separator", "\t"),
+                null_values=["NA", "."],
+                infer_schema_length=None,
+            )
+        except pl.exceptions.NoDataError:
+            print(f"WARNING: {spec['file']} is empty")
+            continue
         gene_col: pl.Series = df[spec["column"]].drop_nulls()
         if spec.get("is_list"):
             cur_genes: list = [
@@ -751,9 +755,11 @@ def collapse_hgvs(
     if isinstance(df, pl.DataFrame):
         ordering = [o for o in [hgvsp, hgvsc, hgvsg] if o in df.columns]
     else:
-        ordering = [
-            o for o in [hgvsp, hgvsc, hgvsg] if o in df.collect_schema().names()
-        ]
+        try:
+            cols = df.collect_schema().names()
+            ordering = [o for o in [hgvsp, hgvsc, hgvsg] if o in cols]
+        except pl.exceptions.NoDataError:
+            return df.with_columns(pl.lit(None).alias(col_added).cast(pl.String))
     if not ordering:
         print("WARNING: no HGVS columns are in `df`")
         return df.with_columns(pl.lit(None).alias(col_added).cast(pl.String))
@@ -774,29 +780,39 @@ def vep_fmt(
     :param: existing_variants Accept only variants whose ids are in this list
         i.e. dbSNP, COSMIC
     """
-    filter = filter or AnnotatedVariantFilters()
-    significant_hgvs = significant_hgvs or set()
-    if isinstance(significant_hgvs, Path):
-        significant_hgvs = set(significant_hgvs.read_text().splitlines())
-    lf: pl.LazyFrame = (
-        pl.scan_csv(
-            vep_path, separator="\t", null_values=["NA", "."], infer_schema_length=None
-        )
-        .pipe(collapse_hgvs)
-        .pipe(filter.apply, context=f"VEP {variant_class} variants")
-    )
-    join_cols = ["CHROM", "POS", "ALT", "REF"]
-    f_lf = pl.LazyFrame = pl.scan_csv(
-        format_fields,
-        separator="\t",
-        null_values=["NA", "."],
-        infer_schema_length=None,
-    ).join(lf.select(join_cols), on=join_cols, how="right")
-    format_cols = f_lf.collect_schema().names()
     if variant_class == "sv":
         rename: dict = deepcopy(Rename.sv)
     else:
         rename: dict = deepcopy(Rename.snp)
+    filter = filter or AnnotatedVariantFilters()
+    significant_hgvs = significant_hgvs or set()
+    if isinstance(significant_hgvs, Path):
+        significant_hgvs = set(significant_hgvs.read_text().splitlines())
+    read_kws = {"separator": "\t", "null_values": ["NA", "."]}
+    empty_df = tuple([empty_table(rename.values())] * 3)
+    try:
+        if pl.read_csv(vep_path, n_rows=10, infer_schema=False, **read_kws).is_empty():
+            return empty_df
+    except pl.exceptions.NoDataError:
+        return empty_df
+    lf: pl.LazyFrame = (
+        pl.scan_csv(vep_path, infer_schema_length=None, **read_kws)
+        .pipe(collapse_hgvs)
+        .pipe(filter.apply, context=f"VEP {variant_class} variants")
+        .cast({"POS": pl.Int64, "CHROM": pl.String})
+    )
+    join_cols = ["CHROM", "POS", "ALT", "REF"]
+    f_lf = pl.LazyFrame = (
+        pl.scan_csv(
+            format_fields,
+            separator="\t",
+            null_values=["NA", "."],
+            infer_schema_length=None,
+        )
+        .cast({"POS": pl.Int64, "CHROM": pl.String})
+        .join(lf.select(join_cols), on=join_cols, how="right")
+    )
+    format_cols = f_lf.collect_schema().names()
     if "sample" in format_cols and sample:
         f_lf = f_lf.filter(pl.col("sample") == sample)
     ad_cols = [col for col in format_cols if col.endswith("_AD")]
@@ -820,7 +836,7 @@ def vep_fmt(
         f_lf.select(join_cols + ["Alt_depth", "VAF"]), how=join_mode, on=join_cols
     ).with_columns(pl.concat_str(["CHROM", "POS"], separator=":").alias("Loc"))
     if lf.collect().is_empty():
-        return tuple([empty_table(rename.values())] * 3)
+        return empty_df
     clinsig: str = Rename.snp["CLIN_SIG"]
     wanted_cols: list = list(rename.values())
     lf = lf.drop("Gene").rename(rename)
@@ -872,7 +888,7 @@ def vep_fmt(
             "VAF (%)", "VRS", "HGVSp", "Gene"
         )
         return lf, relevant.select(wanted_cols), nonrelevant.select(wanted_cols)
-    return tuple([empty_table(rename.values())] * 3)
+    return empty_df
 
 
 def fmt_mavedb(
@@ -881,7 +897,7 @@ def fmt_mavedb(
     hgvs_col: str = "HGVSp",
     gene_col: str = "SYMBOL",
     remap_ensembl: bool = False,
-) -> tuple[pl.DataFrame, GT]:
+) -> tuple[pl.DataFrame, GT | None]:
     """
     Join `df` with data from MaveDb
 
@@ -899,9 +915,14 @@ def fmt_mavedb(
         "variant_ga4gh",
         "hgvs.p",
     ]
+    no_mavedb = []
     for gene in genes:
         try_look = mdb.gene_score_set(gene)
         if try_look.is_empty():
+            no_mavedb.append(gene)
+            continue
+        if "hgvs.p" not in try_look.columns:
+            print(f"INFO: no mavedb protein data available for {gene}")
             continue
         cur_df = (
             try_look.select(mave_cols)
@@ -921,6 +942,10 @@ def fmt_mavedb(
         cur_df = cur_df.filter(pl.col("hgvs.p").is_in(hgvs))
         if not cur_df.is_empty():
             tmp.append(cur_df)
+    if no_mavedb:
+        print(
+            f"INFO: no mavedb data available for the following genes: {", ".join(no_mavedb)}"
+        )
     if tmp:
         mave_df = (
             pl.concat(tmp)
@@ -929,7 +954,7 @@ def fmt_mavedb(
         )
     else:
         print("WARNING: no variants from input df were found in MaveDb")
-        return pl.DataFrame(), GT(pl.DataFrame())
+        return pl.DataFrame(), None
     tab = (
         GT(mave_df, groupname_col="targetGenes.HGNC", rowname_col="hgvs.p")
         .fmt_url(columns="accession", label="Score Set")

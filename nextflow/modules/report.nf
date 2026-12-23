@@ -118,7 +118,7 @@ process REPORT {
     pipeline_report -c config.json \\
         -o ${filename} \\
         ${mavedb_str} \\
-        -u ./mavedb_nonrelevant
+        -u ./mavedb_nonrelevant \\
         -d ./report_tmp
 
     cp config.json report_tmp

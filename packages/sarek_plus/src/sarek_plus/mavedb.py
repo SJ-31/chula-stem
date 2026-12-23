@@ -116,6 +116,8 @@ class MaveDB:
                 case {"proposition": prop}:
                     match prop:
                         case {"subjectVariant": subject} | {"subject": subject}:
+                            if "id" not in subject:
+                                continue
                             tmp["variant_ga4gh"].append(subject["id"])
                     tmp["va_spec"].append(anno["proposition"]["type"])
                     tmp["evidence_direction"].append(anno["direction"])

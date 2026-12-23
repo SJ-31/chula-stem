@@ -317,17 +317,17 @@ class VariantCallingReport(ResultsReport):
                     "column": "All protein coding genes",
                 }
             )
+        therapy_df = pl.DataFrame()
         if self.show_therapies and gene_spec:
             gene_list = fr.get_genes(gene_spec)
-            therapy_df: pl.DataFrame = get_therapy_df(
-                genes=set(gene_list),
-                cache=self.paths.therapy_data_cache,
-                dbs=therapy_databases,
-                lookup=download_therapy_data,
-                filter_confident=filter_confident_therapies,
-            )
-        else:
-            therapy_df = pl.DataFrame()
+            if gene_list:
+                therapy_df: pl.DataFrame = get_therapy_df(
+                    genes=set(gene_list),
+                    cache=self.paths.therapy_data_cache,
+                    dbs=therapy_databases,
+                    lookup=download_therapy_data,
+                    filter_confident=filter_confident_therapies,
+                )
         self.mavedb_outdir = mavedb_outdir
         self.mavedb: MaveDB | None = MaveDB(mavedb_dump) if mavedb_dump else None
 
