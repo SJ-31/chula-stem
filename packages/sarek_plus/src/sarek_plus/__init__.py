@@ -53,11 +53,11 @@ def entry_point(
     tmpdir: str,
     therapy_databases: str = "open_targets,civic",
     mavedb_dump: str | None = None,
-    maveb_outdir: str = ".",
+    mavedb_outdir: str = ".",
 ) -> None:
     with open(config_file, "r") as f:
         config: dict = json.load(f) if config_file.endswith("json") else yaml.load(f)
-    maveb_outdir = str(Path(maveb_outdir).absolute())
+    maveb_outdir = str(Path(mavedb_outdir).absolute())
     report = VariantCallingReport(
         filename=output,
         metadata=config["metadata"],
@@ -154,7 +154,7 @@ def update_gene_cache(
             else:
                 with open(path, "r") as f:
                     genes |= set(f.read().splitlines())
-        except pl.exceptions.NoDataError():
+        except pl.exceptions.NoDataError:
             print(f"WARNING: file {path} has no data")
             continue
     if ignore_failed_file:
