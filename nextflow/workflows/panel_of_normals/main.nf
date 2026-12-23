@@ -34,8 +34,8 @@ workflow {
         .map { v ->
             record(
                 id: v.id,
-                fastq_1: v.fastq_1,
-                fastq_2: v.fastq_2,
+                fastq_1: file(v.fastq_1),
+                fastq_2: file(v.fastq_2),
                 suffix: "",
             )
         }
@@ -44,13 +44,13 @@ workflow {
         .map { v ->
             record(
                 id: v.id,
-                aligned: v.aligned,
-                aligned_index: v.aligned_index,
+                aligned: file(v.aligned),
+                aligned_index: file(v.aligned_index),
             )
         }
     vcf_from_input = input_ch
         .filter { v -> v?.vcf }
-        .map { v -> record(id: v.id, vcf: v.vcf) }
+        .map { v -> record(id: v.id, vcf: file(v.vcf)) }
 
 
     if (callers) {
@@ -67,11 +67,10 @@ workflow {
 
         aligned_only = recal
             .map { v -> record(id: v.id, aligned: v.aligned) }
-            .mix(aligned_from_input)
 
         indices = SAMTOOLS_INDEX(aligned_only)
 
-        to_pon = aligned_only.join(indices, by: "id")
+        to_pon = aligned_only.join(indices, by: "id").mix(aligned_from_input)
         renamed_as_tumor = to_pon.map { v ->
             record(
                 id: v.id,
