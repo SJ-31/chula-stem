@@ -5,7 +5,7 @@ A workflow for generating a panel of normals (PON) for use in downstream variant
 + =input: PATH=
   * A CSV sample sheet with a required field =id=, and at least one of the following fields
     * =fastq_1,fastq_2= Read files
-    * =vcf= Variant
+    * =vcf= VCF file output from previous variant-calling runs
     * =aligned,aligned_index= BAM file with read groups. Will be sent straight to variant callers.
   * The sample sheet can contain a mix of entries with each of these fields; each one will be handled according to their data availability.
 + =genome: STRING=

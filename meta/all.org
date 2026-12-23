@@ -62,7 +62,7 @@ The sequences were processed and analyzed by GENEWIZ.
 *** Exome
 + Sequencing platform:
 + Capture kit: SureSelect Human All Exon V6
-** PDAC PHCase 1
+** PDAC PHCase
 + Sequencing platform: [[https://en.mgi-tech.com/products/instruments_info/2/][DNBSEQ-G400]]
 + Capture kit: [[https://en.mgi-tech.com/products/reagents_info/10/][MGIEasy Exome Capture V5]] (made for hg19)
   * <2025-03-03 Mon> The file "MGI_Exome_Capture_V5.bed" in the link above is the *target regions* according to this [[https://genome.ucsc.edu/cgi-bin/hgTables?db=hg38&hgta_group=map&hgta_track=exomeProbesets&hgta_table=xGen_Research_Probes_V2&hgta_doSchema=describe+table+schema][UCSC]] document. A bed file for the probe regions doesn't seem to be available
@@ -90,7 +90,3 @@ TODO: check the library prep
 - *Misc:*
   * Files with "LIN28B" are from normal samples with LIN28 overexpression
     
-* VAR
-# Local Variables:
-# jinx-local-words: "Acetylcysteine AdDF AdvancedDMEM Agilent Aldrich Bioanalyzer Bioptic CentOS Chulalongkorn CollagenaseD DispaseII Exome Fluorometer GAPipeline Gibco Glutamax Invitrogen Matrigel NanoDrop Nicotinamide NovaSeq PHCase Palo ProtoScript Qiagen RNASeq RNeasy Spondin SureSelect TRIzol TruSeq agrose dUTP gpus mem ng vram μg"
-# End:

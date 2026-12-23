@@ -57,7 +57,7 @@ params {
     report_disclaimer: String = "DISCLAIMER PLACEHOLDER"
     report_front_page_note: String = "FRONT PAGE NOTE PLACEHOLDER"
     report_details: String = "DETAILS PLACEHOLDER"
-    filters: Map = [vrs: 10, vaf: 0.5, ncallers: 2]
+    filters: Map = [:]
 }
 // NOTE: https://github.com/nf-core/sarek/blob/master/conf/igenomes.config for the igenomes references
 
