@@ -26,14 +26,15 @@ process LOFREQ {
     script:
     output = "${id}-lofreq.vcf.gz"
     germline_flag = germline_resource ? "-d ${germline_resource}" : ""
-    call_command = normal == null ? "call ${tumor}" : "somatic -n ${normal} -t ${tumor} ${germline_flag}"
+    call_command = normal == null ? "call" : "somatic"
+    file_input = normal == null ? "${tumor}" : "-n ${normal} -t ${tumor} ${germline_flag}"
     target_flag = targets ? "-l ${targets}" : ""
     args = task.ext.args ?: ""
     """
-    lofreq ${args} \\
+    lofreq ${call_command} ${args} \\
         ${target_flag} \\
         -f ${reference} \\
-        ${call_command} | \\
+        ${file_input} | \\
         bcftools view -O z > ${output}
     
     get_nextflow_log.bash mutect2.log
