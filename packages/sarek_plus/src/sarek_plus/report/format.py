@@ -900,9 +900,11 @@ def fmt_mavedb(
         "hgvs.p",
     ]
     for gene in genes:
+        try_look = mdb.gene_score_set(gene)
+        if try_look.is_empty():
+            continue
         cur_df = (
-            mdb.gene_score_set(gene)
-            .select(mave_cols)
+            try_look.select(mave_cols)
             .pipe(MaveDB.add_urls)
             .filter(
                 pl.col("scores.score").is_not_null(), pl.col("hgvs.p").is_not_null()

@@ -303,17 +303,21 @@ class VariantCallingReport(ResultsReport):
         )
         self.data: dict = {"relevant": {}, "nonrelevant": {}, "all": {}}
         self.files: dict = {"signatures": []}
-        gene_spec = [
-            {"file": self.paths.vep_small_somatic, "column": "SYMBOL"},
-            {"file": self.paths.vep_sv_somatic, "column": "SYMBOL"},
-            {
-                "file": self.paths.classify_cnv,
-                "is_list": True,
-                "is_list_separator": ",",
-                "column": "All protein coding genes",
-            },
-        ]
-        if self.show_therapies:
+        gene_spec: list[dict] = []
+        if self.paths.vep_small_somatic and self.paths.vep_small_somatic.exists():
+            gene_spec.append({"file": self.paths.vep_small_somatic, "column": "SYMBOL"})
+        if self.paths.vep_sv_somatic and self.paths.vep_sv_somatic.exists():
+            gene_spec.append({"file": self.paths.vep_sv_somatic, "column": "SYMBOL"})
+        if self.paths.classify_cnv and self.paths.classify_cnv.exists():
+            gene_spec.append(
+                {
+                    "file": self.paths.classify_cnv,
+                    "is_list": True,
+                    "is_list_separator": ",",
+                    "column": "All protein coding genes",
+                }
+            )
+        if self.show_therapies and gene_spec:
             gene_list = fr.get_genes(gene_spec)
             therapy_df: pl.DataFrame = get_therapy_df(
                 genes=set(gene_list),
