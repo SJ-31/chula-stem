@@ -21,11 +21,15 @@ process CLAIRS_TO {
 
     script:
     //
+    platform_map = ["ILLUMINA": "ilmn"]
     output = "${id}-ClairS-TO.vcf.gz"
     target_flag = target_intervals != "" ? " --bed_fn ${target_intervals} " : ""
     prev_flag = previous_variants && previous_variants.size() != 0 ? "--hybrid_mode_vcf_fn ${previous_variants}" : ""
     args = task.ext.args ?: ""
-    platform = platform ?: "ILLUMINA"
+    platform = platform ?: "ilmn"
+    if (platform in platform_map.keySet()) {
+        platform = platform_map[platform]
+    }
     """
     name=\$( tag_from_sam.sh ${aligned} RG SM )
     run_clairs_to ${args} \\

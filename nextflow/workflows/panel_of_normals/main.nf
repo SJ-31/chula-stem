@@ -19,6 +19,7 @@ params {
     known_variants: List<String> = []
     targets: String?
     platform: String?
+    clairs_to_platform: String = "ilmn"
     min_samples: Integer = 2
     external_vcfs: List<String> = []
 }
@@ -103,7 +104,7 @@ workflow {
                 to_pon,
                 params.genome,
                 params.targets,
-                params.platform,
+                params.clairs_to_platform,
             )
             : channel.empty()
 

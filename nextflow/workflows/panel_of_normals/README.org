@@ -22,6 +22,8 @@ A workflow for generating a panel of normals (PON) for use in downstream variant
   * Minimum number of samples a variant must be present in to be added to the PON
 + =platform=
   * Name of sequencing platform to write into BAM files
++ =clairs_to_platform=
+  * Platform code for =ClairS-TO=, see [[https://github.com/HKU-BAL/ClairS-TO#pre-trained-models][here]] for more details
 + =external_vcfs: LIST<STRING>=
   * List of paths to VCF files that should be automatically added to the PON e.g. PONs from different cohorts, population-level resources etc.
 * Example sample sheet
