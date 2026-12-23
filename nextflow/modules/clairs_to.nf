@@ -23,11 +23,11 @@ process CLAIRS_TO {
     //
     output = "${id}-ClairS-TO.vcf.gz"
     target_flag = target_intervals != "" ? " --bed_fn ${target_intervals} " : ""
-    prev_flag = previous_variants.size() != 0 ? "--hybrid_mode_vcf_fn ${previous_variants}" : ""
+    prev_flag = previous_variants && previous_variants.size() != 0 ? "--hybrid_mode_vcf_fn ${previous_variants}" : ""
     args = task.ext.args ?: ""
     platform = platform ?: "ILLUMINA"
     """
-    name=\$( tag_from_sam.bash ${aligned} RG SM )
+    name=\$( tag_from_sam.sh ${aligned} RG SM )
     run_clairs_to ${args} \\
         --tumor_bam_fn ${aligned} \\
         --ref_fn ${reference} \\

@@ -30,11 +30,10 @@ process LOFREQ {
     target_flag = targets ? "-l ${targets}" : ""
     args = task.ext.args ?: ""
     """
-    lofreq ${call_command} \\
-        ${args} \\
+    lofreq ${args} \\
         ${target_flag} \\
-        --threads ${task.cpus} \\
-        -f ${reference} | \\
+        -f ${reference} \\
+        ${call_command} | \\
         bcftools view -O z > ${output}
     
     get_nextflow_log.bash mutect2.log

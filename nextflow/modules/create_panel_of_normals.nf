@@ -26,7 +26,7 @@ process CREATE_PANEL_OF_NORMALS {
     echo -e -n "${to_sample_spec}" > samples.txt
     echo -e -n "${external_vcf_spec}" > other.txt
 
-    create_panel_of_normals.bash -l samples.txt \\
+    create_panel_of_normals.sh -l samples.txt \\
         -m ${minimum} \\
         ${other_flag} \\
         -t ${task.cpus} \\
