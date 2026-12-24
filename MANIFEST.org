@@ -1,4 +1,3 @@
-# -*- eval: (jinx-mode -1) -*-
 * mouse_STR
 *Relative Path:* =analyses/data/mouse_STR=
 *Date Added:* <2026-04-07 Tue>

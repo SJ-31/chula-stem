@@ -1,4 +1,3 @@
-CU stem cells [[http://10.128.196.216:5000/?_dc=1750307331882][NAS]]
 * HPC account
 + Have 10TB of shared space in the =/data/project/stemcell= directory, 500 GB of personal space
 + Available QOS
@@ -15,7 +14,6 @@ CU stem cells [[http://10.128.196.216:5000/?_dc=1750307331882][NAS]]
 + *Naming conventions*
   * Samples suffixed with "-2" or "_2" are post-treatment samples
   * Samples suffixed with "C_1" are TODO: don't know
-    * TODO: once you find out what this means, add these samples back into the CRC exome manifest sheet
 ** CRC (Colorectal cancer) COAD-READ
 *** Exome
 + Sequencing platform: NovaSeq 6000
@@ -67,7 +65,7 @@ The sequences were processed and analyzed by GENEWIZ.
 + Capture kit: [[https://en.mgi-tech.com/products/reagents_info/10/][MGIEasy Exome Capture V5]] (made for hg19)
   * <2025-03-03 Mon> The file "MGI_Exome_Capture_V5.bed" in the link above is the *target regions* according to this [[https://genome.ucsc.edu/cgi-bin/hgTables?db=hg38&hgta_group=map&hgta_track=exomeProbesets&hgta_table=xGen_Research_Probes_V2&hgta_doSchema=describe+table+schema][UCSC]] document. A bed file for the probe regions doesn't seem to be available
 ** HCC (Hepatocellular carcinoma) LHC
-+ [[+ https://drive.google.com/drive/folders/1-7pRRFO_zJWeztu1Yl_bp5_pKFYWbDOh][Link]]
++ [[https://drive.google.com/drive/folders/1-7pRRFO_zJWeztu1Yl_bp5_pKFYWbDOh][Link]]
 *** RNASeq
 - Library: TruSeq stranded mRNA (see [[https://support.illumina.com/content/dam/illumina-support/documents/documentation/chemistry_documentation/samplepreps_truseq/truseq-stranded-mrna-workflow/truseq-stranded-mrna-workflow-reference-1000000040498-00.pdf][TruSeq Stranded mRNA Reference Guide (Illumina)]])
   * Captures poly-A containing mRNA with poly-T oligos attached to magnetic beads
@@ -89,4 +87,3 @@ TODO: check the library prep
 - HTS: NovaSeq6000 150bp PE
 - *Misc:*
   * Files with "LIN28B" are from normal samples with LIN28 overexpression
-    
