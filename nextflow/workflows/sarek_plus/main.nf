@@ -67,6 +67,21 @@ def checkValidFile(f: String?, message: String) {
     }
 }
 
+process WRITE_LINES {
+    input:
+    lines: Bag<String>
+    filename: String
+
+    output:
+    file(filename)
+
+    script:
+    joined = lines.join("\n")
+    """
+    echo -e "${joined}" > ${filename} 
+    """
+}
+
 workflow {
 
     main:
@@ -214,7 +229,7 @@ workflow {
         purecn_mappability = file(params.purecn_mappability)
 
         to_purecn = tool_outs
-            .filter{ v -> v.output_type == "paired" }
+            .filter { v -> v.output_type == "paired" }
             .map { row ->
                 record(id: row.id, mutect2_vcf: file(row.mutect2_unfiltered))
             }
@@ -439,8 +454,18 @@ workflow {
         params.filters,
     )
 
+    logs = channel.topic("logs")
+    versions = WRITE_LINES(
+        channel.topic("versions").unique().map { v ->
+            "${v[0]} ${v[1]}"
+        }.collect(),
+        "versions.txt",
+    )
+
     publish:
     // * Publish
+    logs = logs
+    versions = versions
     optitype = optitype
     to_index = to_report
     purecn_call = purecn_call
@@ -482,6 +507,13 @@ output {
             header true
         }
     }
+    versions {
+        path "versions.txt"
+    }
+    logs {
+        path { v -> "logs/${v.id}" }
+    }
+
     msisensorpro {
         path { v -> "msisensorpro/${v.id}" }
     }
