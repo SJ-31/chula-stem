@@ -508,7 +508,6 @@ output {
         }
     }
     versions {
-        path "versions.txt"
     }
     logs {
         path { v -> "logs/${v.id}" }
