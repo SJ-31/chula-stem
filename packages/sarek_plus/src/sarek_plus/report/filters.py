@@ -71,22 +71,24 @@ class AnnotatedVariantFilters(VariantFilters):
         num_before = df.height if isinstance(df, pl.DataFrame) else df.collect().height
         print(f"INFO: {num_before} before filtering on format fields{self.context}")
         exprs = []
-        for prop, suffix, num in (
-            (self.af_mode, "_AF", self.min_ad),
-            (self.ad_mode, "_AD", self.min_af),
+        for prop, suffixes, num in (
+            (self.af_mode, ["_AF", "_VAF"], self.min_ad),
+            (self.ad_mode, ["_AD"], self.min_af),
         ):
             if isinstance(df, pl.DataFrame):
-                selected = df.select(cs.ends_with(suffix)).columns
+                selected = df.select(cs.ends_with(*suffixes)).columns
             else:
-                selected = df.select(cs.ends_with(suffix)).collect().columns
+                selected = df.select(cs.ends_with(*suffixes)).collect().columns
             if selected:
-                print(f"INFO: filtering on format fields with {suffix}, on {selected}")
+                print(
+                    f"INFO: filtering on format fields with {suffixes}, on {selected}"
+                )
                 if prop == "any":
-                    exprs.append(pl.any_horizontal(cs.ends_with(suffix) > num))
+                    exprs.append(pl.any_horizontal(cs.ends_with(*suffixes) > num))
                 else:
-                    exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
+                    exprs.append(pl.all_horizontal(cs.ends_with(*suffixes) > num))
             else:
-                print(f"WARNING: no relevant columns to filter with {suffix}")
+                print(f"WARNING: no relevant columns to filter with {suffixes}")
         filtered = df.filter(*exprs)
         num_after = (
             filtered.height

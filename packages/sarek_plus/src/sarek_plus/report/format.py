@@ -820,7 +820,9 @@ def vep_fmt(
             )
         f_lf = f_lf.filter(pl.col("sample") == sample)
     ad_cols = [col for col in format_cols if col.endswith("_AD")]
-    af_cols = [col for col in format_cols if col.endswith("_AF")]
+    af_cols = [
+        col for col in format_cols if col.endswith("_AF") or col.endswith("_VAF")
+    ]
     if ad_cols:
         f_lf = f_lf.with_columns(
             get_vcf_nth(col, 1).alias(col) for col in ad_cols
@@ -871,10 +873,6 @@ def vep_fmt(
         .cast(pl.String)
         .fill_null("-")
     )
-    if variant_class != "sv":
-        lf = lf.filter(
-            ~str_split_contains(clinsig, ["benign", "likely benign"], separator=";")
-        )
     if not lf.collect().is_empty():
         df: pl.DataFrame = pl.concat(
             [
