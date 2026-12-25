@@ -75,10 +75,18 @@ class AnnotatedVariantFilters(VariantFilters):
             (self.af_mode, "_AF", self.min_ad),
             (self.ad_mode, "_AD", self.min_af),
         ):
-            if prop == "any":
-                exprs.append(pl.any_horizontal(cs.ends_with(suffix) > num))
+            if isinstance(df, pl.DataFrame):
+                selected = df.select(cs.ends_with(suffix)).columns
             else:
-                exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
+                selected = df.select(cs.ends_with(suffix)).collect().columns
+            if selected:
+                print(f"INFO: filtering on format fields with {suffix}, on {selected}")
+                if prop == "any":
+                    exprs.append(pl.any_horizontal(cs.ends_with(suffix) > num))
+                else:
+                    exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
+            else:
+                print(f"WARNING: no relevant columns to filter with {suffix}")
         filtered = df.filter(*exprs)
         num_after = (
             filtered.height
