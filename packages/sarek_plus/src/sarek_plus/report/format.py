@@ -471,7 +471,7 @@ def msisensorpro_fmt(
             + (pl.col("repeat_times") * pl.col("repeat_unit_bases").str.len_chars())
         )
         .drop("msi_idx")
-        .pipe(filter.apply, context="Microsatellites")
+        .pipe(filter.apply)
         .pipe(add_loc, start_col="start", end_col="end")
         .rename(Rename.repeat)
         .with_columns(cs.by_dtype(pl.String).replace("NA", None))
@@ -695,7 +695,7 @@ def classify_cnv_fmt(
     )
     with_cn = (
         cnv_df.join(to_merge, on="Locus", how="left")
-        .pipe(filter.apply, context="CNVs")
+        .pipe(filter.apply)
         .select(wanted_cols)
         .cast(pl.String)
         .with_columns(cs.by_dtype(pl.String).str.replace("^$", "-"))
@@ -798,7 +798,7 @@ def vep_fmt(
     lf: pl.LazyFrame = (
         pl.scan_csv(vep_path, infer_schema_length=None, **read_kws)
         .pipe(collapse_hgvs)
-        .pipe(filter.apply, context=f"VEP {variant_class} variants")
+        .pipe(filter.apply)
         .cast({"POS": pl.Int64, "CHROM": pl.String})
     )
     join_cols = ["CHROM", "POS", "ALT", "REF"]
@@ -814,6 +814,10 @@ def vep_fmt(
     )
     format_cols = f_lf.collect_schema().names()
     if "sample" in format_cols and sample:
+        if not (f_lf.collect()["sample"] == sample).any():
+            print(
+                f"WARNING: no samples in column match to given sample{filter.context}"
+            )
         f_lf = f_lf.filter(pl.col("sample") == sample)
     ad_cols = [col for col in format_cols if col.endswith("_AD")]
     af_cols = [col for col in format_cols if col.endswith("_AF")]

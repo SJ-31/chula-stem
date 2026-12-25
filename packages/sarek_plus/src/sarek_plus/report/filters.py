@@ -23,6 +23,8 @@ def split_intersect(
 
 @define
 class VariantFilters:
+    context: str = ""
+
     @classmethod
     def new(cls, spec: dict) -> VariantFilters:
         pass
@@ -30,19 +32,16 @@ class VariantFilters:
     def _apply(self, df: pl.DataFrame | pl.LazyFrame):
         raise NotImplementedError()
 
-    def apply(
-        self, df: pl.DataFrame | pl.LazyFrame, context: str = ""
-    ) -> pl.DataFrame | pl.LazyFrame:
+    def apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         num_before = df.height if isinstance(df, pl.DataFrame) else df.collect().height
-        context = f" ({context})" if context else ""
-        print(f"INFO: {num_before} before filtering{context}")
+        print(f"INFO: {num_before} before filtering{self.context}")
         filtered = self._apply(df)
         num_after = (
             filtered.height
             if isinstance(filtered, pl.DataFrame)
             else filtered.collect().height
         )
-        print(f"INFO: {num_after} after filtering{context}")
+        print(f"INFO: {num_after} after filtering{self.context}")
         return filtered
 
 
@@ -69,6 +68,8 @@ class AnnotatedVariantFilters(VariantFilters):
     def apply_format_fields(
         self, df: pl.LazyFrame | pl.DataFrame
     ) -> pl.LazyFrame | pl.DataFrame:
+        num_before = df.height if isinstance(df, pl.DataFrame) else df.collect().height
+        print(f"INFO: {num_before} before filtering on format fields{self.context}")
         exprs = []
         for prop, suffix, num in (
             (self.af_mode, "_AF", self.min_ad),
@@ -78,7 +79,14 @@ class AnnotatedVariantFilters(VariantFilters):
                 exprs.append(pl.any_horizontal(cs.ends_with(suffix) > num))
             else:
                 exprs.append(pl.all_horizontal(cs.ends_with(suffix) > num))
-        return df.filter(*exprs)
+        filtered = df.filter(*exprs)
+        num_after = (
+            filtered.height
+            if isinstance(filtered, pl.DataFrame)
+            else filtered.collect().height
+        )
+        print(f"INFO: {num_after} after filtering on format fields{self.context}")
+        return filtered
 
     def _apply(self, df: pl.DataFrame | pl.LazyFrame) -> pl.DataFrame | pl.LazyFrame:
         cols = (
@@ -154,8 +162,9 @@ class AllFilters:
         kws = {}
         for f in fields(AllFilters):
             name = f.name
+            context = f" ({name})"
             if data and name in data:
-                kws[name] = globals()[f.type](**data[name])
+                kws[name] = globals()[f.type](context=context, **data[name])
             else:
-                kws[name] = globals()[f.type]()
+                kws[name] = globals()[f.type](context=context)
         return cls(**kws)
