@@ -1,6 +1,8 @@
 #!/usr/bin/env ipython
 from __future__ import annotations
 
+from attrs import Factory
+
 from sarek_plus.report.format import fmt_mavedb
 
 try:
@@ -213,6 +215,13 @@ class VariantTable:
     all: pl.DataFrame | None = field(init=False, default=None)
     relevant: pl.DataFrame | None = field(init=False, default=None)
     nonrelevant: pl.DataFrame | None = field(init=False, default=None)
+    suffix: str = field(
+        init=False,
+        default=Factory(
+            lambda x: x.vtype + "_" + x.display_name.lower().replace(" ", "_"),
+            takes_self=True,
+        ),
+    )
 
     def __attrs_post_init__(self):
         """
@@ -250,7 +259,7 @@ class VariantTable:
             first=title,
             later=title_cont,
             decorator=decorator,
-            filename=f"{prefix}{self.vtype}.pdf",
+            filename=f"{prefix}{self.suffix}.pdf",
         )
 
 
@@ -427,6 +436,7 @@ class VariantCallingReport(ResultsReport):
         self.stats: dict = {"counts": {}}
         for vt in self.table_calls:
             if not vt.has_data:
+                print(f"WARNING: no data for {vt.display_name}")
                 continue
             self.stats["counts"][f"Relevant {vt.display_name}"] = vt.relevant.shape[0]
             self.stats["counts"][f"Non-relevant {vt.display_name}"] = (
@@ -850,9 +860,9 @@ class VariantCallingReport(ResultsReport):
                 continue
             toc.append([1, vt.display_name, len(doc) + offset])
             toc.append([2, "Relevant", len(doc) + offset])
-            doc.insert_file(f"rel_{vt.vtype}.pdf")
+            doc.insert_file(f"rel_{vt.suffix}.pdf")
             toc.append([2, "Non-relevant", len(doc) + offset])
-            doc.insert_file(f"non-rel_{vt.vtype}.pdf")
+            doc.insert_file(f"non-rel_{vt.suffix}.pdf")
 
         if os.path.exists("cnvkit.pdf"):
             toc.append([1, "Copy Number Plots", len(doc) + offset])
