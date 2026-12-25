@@ -37,6 +37,6 @@ process LOFREQ {
         ${file_input} | \\
         bcftools view -O z > ${output}
     
-    get_nextflow_log.bash mutect2.log
+    get_nextflow_log.bash lofreq.log
     """
 }

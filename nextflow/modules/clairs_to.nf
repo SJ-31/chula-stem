@@ -42,7 +42,7 @@ process CLAIRS_TO {
         ${prev_flag} \\
         --output_dir .
     
-    bcftools concat snv.vcf.gz indel.vcf.gz -a -o tmp.vcf.gz
+    bcftools concat snv_*.vcf.gz indel_*.vcf.gz -a -o tmp.vcf.gz
     
     clairs_to_fixes.bash tmp.vcf.gz ${output}
 
